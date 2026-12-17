@@ -20,16 +20,20 @@ const MIX = { Excellent: 5, Good: 10, Average: 8, 'At-Risk': 7 };
 const WRONG_ROW_INDEX = 5; // the sixth student gets an attendance of 140%
 
 // Position in week 1 -> how far the student's numbers move (positive recovers, negative slips).
+// Tuned for the default model (see DEFAULT_MODEL_FILE in src/paths.js): five students move up
+// a level or two, five move down, and one more slips because the missing midterm grade arrives.
+// When a new model version becomes the default, check the demo-csv test and retune if it fails.
 const WEEK2_CHANGES = new Map([
-  [3, 2],
-  [6, 1],
-  [13, 1],
-  [1, 1],
-  [4, -2],
-  [9, -2],
-  [12, -1],
-  [0, -1],
-  [14, -1],
+  [3, 1],
+  [6, 2],
+  [11, 2],
+  [4, 1],
+  [19, 2],
+  [1, -1],
+  [12, -2],
+  [13, -1],
+  [8, -1],
+  [20, -2],
 ]);
 
 const hasValue = (value) => value !== '' && value !== null && value !== undefined;

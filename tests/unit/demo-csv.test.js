@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseClassCsv } from '../../src/import/class-csv.js';
 import { loadModelFromFile } from '../../src/ml/predictor.js';
-import { ROOT_DIR } from '../../src/paths.js';
+import { DEFAULT_MODEL_FILE, ROOT_DIR } from '../../src/paths.js';
 import { scoreRecord } from '../../src/services/scoring.js';
 import { buildDemoFiles } from '../../scripts/make-demo-csv.js';
 
@@ -40,10 +40,9 @@ describe('demo class files', () => {
   });
 
   it('week 2 shows the list being rebuilt: some students recover, some slip, midterm grades arrive', async () => {
-    // Scored with model v1 on purpose: the demo files were tuned for it. With v2 (the default
-    // model) 2 students recover and 2 slip, fewer than the 3 and 3 asked for below. When the demo
-    // files are retuned for v2 (revision plan, step 10), use DEFAULT_MODEL_FILE from src/paths.js.
-    const model = await loadModelFromFile(path.join(ROOT_DIR, 'models', 'model-v1.json'));
+    // Scored with the default model, the one the running app uses. If a new default model
+    // makes this fail, retune WEEK2_CHANGES in scripts/make-demo-csv.js and rebuild the files.
+    const model = await loadModelFromFile(path.join(ROOT_DIR, DEFAULT_MODEL_FILE));
     const levels = (name) =>
       parseClassCsv(read(name)).rows.map((r) => scoreRecord(model, r.record).riskLevel);
     const order = { Excellent: 0, Good: 1, Average: 2, 'At-Risk': 3 };
@@ -52,8 +51,8 @@ describe('demo class files', () => {
 
     const recovered = one.filter((level, i) => order[two[i]] < order[level]).length;
     const slipped = one.filter((level, i) => order[two[i]] > order[level]).length;
-    expect(recovered).toBeGreaterThanOrEqual(3);
-    expect(slipped).toBeGreaterThanOrEqual(3);
+    expect(recovered).toBeGreaterThanOrEqual(5);
+    expect(slipped).toBeGreaterThanOrEqual(5);
     expect(two.filter((level) => level === 'At-Risk').length).toBeGreaterThan(0);
 
     const blanksBefore = parseClassCsv(read('BSIT-3C-week1.csv')).rows.filter(
