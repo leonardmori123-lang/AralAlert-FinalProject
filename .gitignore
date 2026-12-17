@@ -9,6 +9,10 @@ Thumbs.db
 *.bak
 *.dump
 *.sql.gz
+
+# Patch and zip files we pass around while working. They should never be committed.
+*.patch
+*.zip
 .superpowers/
 
 # Real class records, if we are ever given any, stay on this computer and out of GitHub.
