@@ -171,3 +171,15 @@ main {
     display: inline;
   }
 }
+
+.prototype-strip {
+  background: var(--paper-ruled);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.prototype-note {
+  margin: 0;
+  padding: var(--space-1) 0;
+}

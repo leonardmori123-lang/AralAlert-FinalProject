@@ -7,6 +7,7 @@ import { RISK_LEVELS } from '../../../ml/config.js';
 import { reasonText } from '../../../ml/explain.js';
 import { SUBJECT } from '../../../ml/subject.js';
 import { actionText } from '../../../services/recommendations.js';
+import { worklistCsv, worklistFileName } from '../../../services/worklist-csv.js';
 
 const BORDERLINE_GAP = 0.1;
 
@@ -73,12 +74,40 @@ const toRow = (row) => ({
   scoredAt: row.created_at,
 });
 
-export function createWorklistRouter({ pool }) {
+async function loadWorklist(pool, adviserId) {
+  const { rows } = await pool.query(WORKLIST_SQL, [adviserId]);
+  return rows.map(toRow);
+}
+
+export function createWorklistRouter({ pool, audit }) {
   const router = Router();
 
   router.get('/worklist', async (req, res) => {
-    const { rows } = await pool.query(WORKLIST_SQL, [req.user.id]);
-    res.json({ subject: { code: SUBJECT.code, name: SUBJECT.name }, students: rows.map(toRow) });
+    const students = await loadWorklist(pool, req.user.id);
+    res.json({ subject: { code: SUBJECT.code, name: SUBJECT.name }, students });
+  });
+
+  // The same list as a download. ?section=BSIT-3A keeps one section, like the filter on the page.
+  router.get('/worklist.csv', async (req, res) => {
+    const section = typeof req.query.section === 'string' ? req.query.section.slice(0, 40) : '';
+    const all = await loadWorklist(pool, req.user.id);
+    const students = section ? all.filter((s) => s.sectionCode === section) : all;
+
+    // Counts only: the file holds student names, the log never does.
+    await audit.record({
+      userId: req.user.id,
+      action: 'worklist_export',
+      entity: 'worklist',
+      details: { students: students.length, section: section || null },
+      ip: req.ip,
+    });
+
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${worklistFileName(SUBJECT.code)}"`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(worklistCsv(students));
   });
 
   return router;

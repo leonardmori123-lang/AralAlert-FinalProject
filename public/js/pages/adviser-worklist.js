@@ -9,6 +9,10 @@ import { showSubject } from './subject.js';
 const list = document.getElementById('worklist');
 const counts = document.getElementById('counts');
 const filter = document.getElementById('section-filter');
+const exportLink = document.getElementById('export-link');
+const printButton = document.getElementById('print-button');
+const printLine = document.getElementById('print-line');
+let subjectName = '';
 
 let students = [];
 
@@ -99,16 +103,32 @@ function render() {
   );
 }
 
-filter.addEventListener('change', render);
+// The download and the printed page follow the section filter.
+function updateExport() {
+  exportLink.href = filter.value
+    ? `/api/adviser/worklist.csv?section=${encodeURIComponent(filter.value)}`
+    : '/api/adviser/worklist.csv';
+  const date = new Date().toISOString().slice(0, 10);
+  const where = filter.value || 'all sections';
+  printLine.textContent = `AralAlert worklist · ${subjectName} · ${where} · printed ${date}`;
+}
+
+filter.addEventListener('change', () => {
+  render();
+  updateExport();
+});
+printButton.addEventListener('click', () => window.print());
 
 await initLayout();
 try {
   const data = await api.get('/api/adviser/worklist');
   students = data.students;
   showSubject(data.subject);
+  subjectName = `${data.subject.code} ${data.subject.name}`;
   const codes = [...new Set(students.map((s) => s.sectionCode))].sort();
   filter.append(...codes.map((code) => el('option', { value: code, text: code })));
   render();
+  updateExport();
 } catch (error) {
   announce(error.message, { error: true });
 }

@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { el } from './ui.js';
+import { prototypeNote } from './prototype-note.js';
 
 const MENUS = {
   admin: [
@@ -20,6 +21,23 @@ const MENUS = {
   ],
   student: [['My status', '/student/status']],
 };
+
+// Shows the "Prototype" line under the top bar. It is a reminder, so a failure to load it is ignored.
+async function showPrototypeLine(header) {
+  try {
+    const text = prototypeNote(await api.get('/api/model/prototype', { redirectOn401: false }));
+    if (!text) return;
+    header.after(
+      el(
+        'div',
+        { class: 'prototype-strip', role: 'note' },
+        el('div', { class: 'wrap' }, el('p', { class: 'prototype-note', text })),
+      ),
+    );
+  } catch {
+    // No line is better than a broken page.
+  }
+}
 
 // Returns the signed-in user, or sends the browser to /login.
 export async function initLayout() {
@@ -66,5 +84,8 @@ export async function initLayout() {
       signOut,
     ),
   );
+  if (['admin', 'adviser'].includes(user.role) && !user.mustChangePassword) {
+    await showPrototypeLine(bar.parentElement);
+  }
   return user;
 }

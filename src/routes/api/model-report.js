@@ -10,6 +10,19 @@ const labelFor = (name) => FEATURES.find((f) => f.name === name)?.label ?? name;
 export function createModelReportRouter({ pool }) {
   const router = Router();
 
+  // Whether the active model was trained on computer-generated records. Every page of the
+  // adviser and admin sites asks this, so it reads only the dataset name from the stored model.
+  router.get('/prototype', async (req, res) => {
+    const { rows } = await pool.query(
+      "SELECT version, model_json #>> '{dataset,name}' AS dataset_name FROM model_versions WHERE is_active",
+    );
+    const active = rows[0];
+    res.json({
+      synthetic: Boolean(active?.dataset_name?.startsWith('synthetic')),
+      modelVersion: active?.version ?? null,
+    });
+  });
+
   router.get('/report', async (req, res) => {
     const { rows } = await pool.query(
       'SELECT version, algorithm, model_json AS model FROM model_versions WHERE is_active',

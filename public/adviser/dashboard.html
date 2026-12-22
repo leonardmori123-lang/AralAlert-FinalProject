@@ -31,13 +31,26 @@
           <p class="subject-line" id="subject-line"></p>
           <p>Your students this term. The ones who need help come first.</p>
         </div>
-        <label class="filter"
-          >Section
-          <select id="section-filter">
-            <option value="">All sections</option>
-          </select></label
-        >
+        <div class="head-tools">
+          <label class="filter"
+            >Section
+            <select id="section-filter">
+              <option value="">All sections</option>
+            </select></label
+          >
+          <div class="head-actions">
+            <a
+              class="button button--quiet"
+              id="export-link"
+              href="/api/adviser/worklist.csv"
+              download
+              >Download CSV</a
+            >
+            <button class="button button--quiet" type="button" id="print-button">Print</button>
+          </div>
+        </div>
       </div>
+      <p class="print-only" id="print-line"></p>
 
       <p class="status-line" id="status" role="status"></p>
       <ul class="counts" id="counts" aria-label="Students by risk level"></ul>
