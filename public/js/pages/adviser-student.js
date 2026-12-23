@@ -107,6 +107,8 @@ try {
   document.getElementById('student-meta').textContent =
     `${student.studentNo} · ${student.sectionCode}`;
   showSubject(data.subject);
+  document.getElementById('back-link').href =
+    `/adviser/dashboard?subject=${encodeURIComponent(data.subject.code)}`;
 
   const parts = latest
     ? [
@@ -122,6 +124,7 @@ try {
         block('Suggested actions', bullets(latest.recommendations, 'No action suggested.')),
       ]
     : [block('Latest result', el('p', {}, riskBadge(null)))];
+  if (data.modelNote) parts.unshift(el('p', { class: 'note', text: data.modelNote }));
   box.replaceChildren(...parts, inputs(data.inputs), history(data.history));
 } catch (error) {
   announce(error.message, { error: true });

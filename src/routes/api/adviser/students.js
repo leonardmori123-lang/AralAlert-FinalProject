@@ -3,7 +3,7 @@
 
 import { Router } from 'express';
 import { FEATURES } from '../../../ml/config.js';
-import { SUBJECT } from '../../../ml/subject.js';
+import { findSubject, modelNote } from '../../../ml/subject.js';
 import { actionText } from '../../../services/recommendations.js';
 import { findOwnStudent } from './own-student.js';
 import { reasonText } from '../../../ml/explain.js';
@@ -12,7 +12,12 @@ export function createStudentsRouter({ pool }) {
   const router = Router();
 
   router.get('/students/:id', async (req, res) => {
-    const { termId, ...student } = await findOwnStudent(pool, req.params.id, req.user.id);
+    const { termId, subjectCode, ...student } = await findOwnStudent(
+      pool,
+      req.params.id,
+      req.user.id,
+    );
+    const subject = findSubject(subjectCode);
 
     const record = (
       await pool.query('SELECT * FROM student_records WHERE student_id = $1 AND term_id = $2', [
@@ -36,7 +41,8 @@ export function createStudentsRouter({ pool }) {
     const [newest, ...earlier] = rows;
 
     res.json({
-      subject: { code: SUBJECT.code, name: SUBJECT.name },
+      subject: { code: subject.code, name: subject.name },
+      modelNote: modelNote(subject.code),
       student,
       inputs,
       latest: newest
@@ -44,7 +50,10 @@ export function createStudentsRouter({ pool }) {
             riskLevel: newest.risk_level,
             probabilities: newest.probabilities,
             topFactors: newest.top_factors.map((r) => ({ ...r, text: reasonText(r) })),
-            recommendations: newest.recommendations.map((r) => ({ ...r, text: actionText(r) })),
+            recommendations: newest.recommendations.map((r) => ({
+              ...r,
+              text: actionText(r, subject),
+            })),
             lowConfidence: newest.low_confidence,
             scoredAt: newest.created_at,
           }

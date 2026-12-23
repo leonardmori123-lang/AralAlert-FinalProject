@@ -93,8 +93,8 @@ describe.skipIf(!hasTestDb)('admin: overview totals', () => {
     const body = await overview();
     expect(body.term).toEqual({ schoolYear: '2026-2027', semester: '1st' });
     expect(body.sections).toEqual([
-      { code: 'BSIT-3A', adviser: 'Maria Santos', students: 2 },
-      { code: 'BSIT-3B', adviser: null, students: 0 },
+      { code: 'BSIT-3A', subjectCode: 'CC 316', adviser: 'Maria Santos', students: 2 },
+      { code: 'BSIT-3B', subjectCode: 'CC 316', adviser: null, students: 0 },
     ]);
   });
 

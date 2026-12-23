@@ -2,6 +2,7 @@
 // exact student number: there is no search or list, so student names can't be browsed.
 
 import { AppError } from '../middleware/errors.js';
+import { SUBJECT } from '../ml/subject.js';
 
 const refuse = (status, code, message) =>
   new AppError(status, code, message, { studentNo: message });
@@ -23,6 +24,7 @@ export function readStudentNo(text) {
 // With lock (inside a transaction), a second admin waits until the first is done.
 export async function findLinkableStudent(db, text, { userId = null, lock = false } = {}) {
   const { studentNo, sectionCode } = readStudentNo(text);
+  // A student has one row for each subject, and they all share the number.
   // Locked in its own query, so the details below are read after any wait.
   if (lock) await db.query('SELECT id FROM students WHERE student_no = $1 FOR UPDATE', [studentNo]);
 
@@ -33,10 +35,15 @@ export async function findLinkableStudent(db, text, { userId = null, lock = fals
      LEFT JOIN sections sec ON sec.id = s.section_id
      LEFT JOIN terms t ON t.id = sec.term_id
      LEFT JOIN users u ON u.id = s.user_id
-     WHERE s.student_no = $1`,
-    [studentNo],
+     WHERE s.student_no = $1
+     ORDER BY t.is_current DESC NULLS LAST, (s.subject_code = $2) DESC, s.id`,
+    [studentNo, SUBJECT.code],
   );
-  const row = rows[0];
+  // The row that describes the student best: enrolled this term, the main subject first.
+  const row =
+    rows.find(
+      (r) => r.is_current && sectionCode && r.code.toLowerCase() === sectionCode.toLowerCase(),
+    ) ?? rows[0];
   if (!row) {
     throw refuse(404, 'STUDENT_NOT_FOUND', /\s/.test(studentNo) ? TYPE_JUST_THE_NUMBER : NOT_FOUND);
   }
@@ -46,7 +53,7 @@ export async function findLinkableStudent(db, text, { userId = null, lock = fals
     fullName: `${row.first_name} ${row.last_name}`,
     sectionCode: row.code,
   };
-  if (userId !== null && row.user_id === userId) return found;
+  if (userId !== null && rows.some((r) => r.user_id === userId)) return found;
 
   if (!row.is_current) {
     throw refuse(
@@ -58,12 +65,15 @@ export async function findLinkableStudent(db, text, { userId = null, lock = fals
   if (sectionCode && sectionCode.toLowerCase() !== row.code.toLowerCase()) {
     throw refuse(409, 'SECTION_MISMATCH', `${studentNo} is in ${row.code}, not ${sectionCode}.`);
   }
-  if (row.user_id !== null) {
-    const advice = row.is_active ? 'Use Reset password on that account.' : 'Reactivate it instead.';
+  const account = rows.find((r) => r.user_id !== null);
+  if (account) {
+    const advice = account.is_active
+      ? 'Use Reset password on that account.'
+      : 'Reactivate it instead.';
     throw refuse(
       409,
       'STUDENT_HAS_ACCOUNT',
-      `This student already has an account (${row.email}). ${advice}`,
+      `This student already has an account (${account.email}). ${advice}`,
     );
   }
   return found;
@@ -83,7 +93,12 @@ export async function unlinkStudent(db, userId) {
 
 // Call after findLinkableStudent with lock, in the same transaction.
 export async function linkStudent(db, studentId, userId) {
-  await db.query('UPDATE students SET user_id = $2 WHERE id = $1', [studentId, userId]);
+  // Every subject of this student number, so one login sees them all.
+  await db.query(
+    `UPDATE students SET user_id = $2
+     WHERE student_no = (SELECT student_no FROM students WHERE id = $1)`,
+    [studentId, userId],
+  );
 }
 
 // Map of user id to { studentNo, sectionCode }, for the admin's user list.
@@ -92,8 +107,9 @@ export async function linkedStudentsFor(db, userIds) {
     `SELECT s.user_id, s.student_no, sec.code
      FROM students s
      LEFT JOIN sections sec ON sec.id = s.section_id
-     WHERE s.user_id = ANY($1::int[])`,
-    [userIds],
+     WHERE s.user_id = ANY($1::int[])
+     ORDER BY (sec.code IS NOT NULL), (s.subject_code = $2), s.id DESC`,
+    [userIds, SUBJECT.code], // the last row for a user wins: in a class, main subject
   );
   return new Map(rows.map((r) => [r.user_id, { studentNo: r.student_no, sectionCode: r.code }]));
 }

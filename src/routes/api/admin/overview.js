@@ -22,13 +22,14 @@ const UNLINKED_SQL = `
     AND NOT EXISTS (SELECT 1 FROM students s WHERE s.user_id = u.id)`;
 
 const SECTIONS_SQL = `
-  SELECT sec.code, u.full_name AS adviser, count(s.id)::int AS students
+  SELECT sec.code, sec.subject_code AS "subjectCode", u.full_name AS adviser,
+         count(s.id)::int AS students
   FROM sections sec
   JOIN terms t ON t.id = sec.term_id AND t.is_current
   LEFT JOIN users u ON u.id = sec.adviser_id
   LEFT JOIN students s ON s.section_id = sec.id
   GROUP BY sec.id, u.full_name
-  ORDER BY sec.code`;
+  ORDER BY sec.code, sec.subject_code`;
 
 // The same "newest prediction of this term's students" rule as the adviser worklist,
 // so the admin's numbers match what advisers see.

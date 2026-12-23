@@ -9,10 +9,13 @@ import { showSubject } from './subject.js';
 const list = document.getElementById('worklist');
 const counts = document.getElementById('counts');
 const filter = document.getElementById('section-filter');
+const subjectFilter = document.getElementById('subject-filter');
+const modelNote = document.getElementById('model-note');
 const exportLink = document.getElementById('export-link');
 const printButton = document.getElementById('print-button');
 const printLine = document.getElementById('print-line');
 let subjectName = '';
+let subjectCode = '';
 
 let students = [];
 
@@ -73,11 +76,15 @@ function render() {
   if (students.length === 0) {
     counts.replaceChildren();
     list.replaceChildren(
-      el('p', { text: 'No students yet. Import a CSV to start.' }),
+      el('p', { text: 'No class record for this subject yet. Import a CSV to start.' }),
       el(
         'div',
         { class: 'form-actions' },
-        el('a', { class: 'button', href: '/adviser/import', text: 'Import class records' }),
+        el('a', {
+          class: 'button',
+          href: `/adviser/import?subject=${encodeURIComponent(subjectCode)}`,
+          text: 'Import class records',
+        }),
       ),
     );
     return;
@@ -103,11 +110,11 @@ function render() {
   );
 }
 
-// The download and the printed page follow the section filter.
+// The download and the printed page follow the subject and the section filter.
 function updateExport() {
-  exportLink.href = filter.value
-    ? `/api/adviser/worklist.csv?section=${encodeURIComponent(filter.value)}`
-    : '/api/adviser/worklist.csv';
+  const query = new URLSearchParams({ subject: subjectCode });
+  if (filter.value) query.set('section', filter.value);
+  exportLink.href = `/api/adviser/worklist.csv?${query}`;
   const date = new Date().toISOString().slice(0, 10);
   const where = filter.value || 'all sections';
   printLine.textContent = `AralAlert worklist · ${subjectName} · ${where} · printed ${date}`;
@@ -119,16 +126,40 @@ filter.addEventListener('change', () => {
 });
 printButton.addEventListener('click', () => window.print());
 
-await initLayout();
-try {
-  const data = await api.get('/api/adviser/worklist');
-  students = data.students;
-  showSubject(data.subject);
-  subjectName = `${data.subject.code} ${data.subject.name}`;
-  const codes = [...new Set(students.map((s) => s.sectionCode))].sort();
-  filter.append(...codes.map((code) => el('option', { value: code, text: code })));
-  render();
-  updateExport();
-} catch (error) {
-  announce(error.message, { error: true });
+// Loads one subject. The address keeps the choice, so Back and reload return to it.
+let latest = 0;
+async function load(code) {
+  const request = ++latest;
+  try {
+    const query = code ? `?subject=${encodeURIComponent(code)}` : '';
+    const data = await api.get(`/api/adviser/worklist${query}`);
+    if (request !== latest) return; // a newer choice is already on its way
+    students = data.students;
+    subjectCode = data.subject.code;
+    subjectName = `${data.subject.code} ${data.subject.name}`;
+    showSubject(data.subject);
+    modelNote.textContent = data.modelNote ?? '';
+    modelNote.hidden = !data.modelNote;
+    subjectFilter.replaceChildren(
+      ...data.subjects.map((s) => el('option', { value: s.code, text: `${s.code} ${s.name}` })),
+    );
+    subjectFilter.value = subjectCode;
+    const codes = [...new Set(students.map((s) => s.sectionCode))].sort();
+    filter.replaceChildren(
+      el('option', { value: '', text: 'All sections' }),
+      ...codes.map((c) => el('option', { value: c, text: c })),
+    );
+    render();
+    updateExport();
+  } catch (error) {
+    announce(error.message, { error: true });
+  }
 }
+
+subjectFilter.addEventListener('change', () => {
+  history.replaceState(null, '', `?subject=${encodeURIComponent(subjectFilter.value)}`);
+  load(subjectFilter.value);
+});
+
+await initLayout();
+await load(new URLSearchParams(location.search).get('subject'));

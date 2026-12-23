@@ -9,7 +9,7 @@ import { withTransaction } from '../db.js';
 const IMPACT_SQL = `
   SELECT u.id, u.role, u.is_active,
          (SELECT count(*)::int FROM sections WHERE adviser_id = u.id) AS class_records,
-         (SELECT count(*)::int
+         (SELECT count(DISTINCT s.student_no)::int
             FROM students s
             JOIN sections sec ON sec.id = s.section_id
            WHERE sec.adviser_id = u.id) AS students

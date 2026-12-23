@@ -88,23 +88,49 @@ function showTerm(term) {
     : '';
 }
 
-await initLayout();
-try {
-  const data = await api.get('/api/student/status');
-  showSubject(data.subject);
-  showTerm(data.term);
+const choice = document.getElementById('subject-choice');
+const subjectFilter = document.getElementById('subject-filter');
 
-  const advice = [];
-  if (data.reasons.length > 0) advice.push(block('Why this estimate', bullets(data.reasons)));
-  advice.push(block('What to work on', bullets(data.actions)));
-
-  box.replaceChildren(
-    standing(data),
-    el('div', { class: 'status-advice' }, ...advice),
-    numbers(data.numbers),
-    el('p', { class: 'note prototype-note', text: data.note }),
+// The picker is only for a student who has more than one subject.
+function fillChoice(subjects, current) {
+  subjectFilter.replaceChildren(
+    ...subjects.map((s) => el('option', { value: s.code, text: `${s.code} ${s.name}` })),
   );
-} catch (error) {
-  box.replaceChildren(el('p', { class: 'empty', text: error.message }));
-  announce(error.message, { error: true });
+  subjectFilter.value = current;
+  choice.hidden = subjects.length < 2;
 }
+
+let latest = 0;
+async function load(code) {
+  const request = ++latest;
+  try {
+    const query = code ? `?subject=${encodeURIComponent(code)}` : '';
+    const data = query
+      ? await api.get(`/api/student/status${query}`)
+      : await api.get('/api/student/status');
+    if (request !== latest) return; // a newer choice is already on its way
+    fillChoice(data.subjects, data.subject.code);
+    showSubject(data.subject);
+    showTerm(data.term);
+
+    const advice = [];
+    if (data.reasons.length > 0) advice.push(block('Why this estimate', bullets(data.reasons)));
+    advice.push(block('What to work on', bullets(data.actions)));
+
+    box.replaceChildren(
+      data.modelNote ? el('p', { class: 'note', text: data.modelNote }) : '',
+      standing(data),
+      el('div', { class: 'status-advice' }, ...advice),
+      numbers(data.numbers),
+      el('p', { class: 'note prototype-note', text: data.note }),
+    );
+  } catch (error) {
+    box.replaceChildren(el('p', { class: 'empty', text: error.message }));
+    announce(error.message, { error: true });
+  }
+}
+
+subjectFilter.addEventListener('change', () => load(subjectFilter.value));
+
+await initLayout();
+await load();

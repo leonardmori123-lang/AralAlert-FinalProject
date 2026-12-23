@@ -58,6 +58,20 @@ function item(followup) {
     }
   });
 
+  const share = el('input', { type: 'checkbox', checked: followup.visibleToStudent });
+  share.addEventListener('change', async () => {
+    try {
+      const { followup: changed } = await api.patch(`${base}/${followup.id}`, {
+        visibleToStudent: share.checked,
+      });
+      Object.assign(followup, changed);
+      say(share.checked ? 'The student can now see this note.' : 'This note is now private.');
+    } catch (error) {
+      share.checked = followup.visibleToStudent;
+      say(error.message, { error: true });
+    }
+  });
+
   return el(
     'li',
     {},
@@ -78,6 +92,7 @@ function item(followup) {
           text: `Follow up on ${day(`${followup.followUpDate}T00:00:00`)}`,
         })
       : null,
+    el('label', { class: 'checkbox' }, share, 'Student can see this note'),
   );
 }
 
@@ -114,6 +129,12 @@ function buildForm() {
         'followup-date',
       ),
     ),
+    el(
+      'label',
+      { class: 'checkbox' },
+      el('input', { name: 'visibleToStudent', type: 'checkbox', checked: true }),
+      'Student can see this note',
+    ),
     el('div', { class: 'form-actions' }, button),
   );
 
@@ -123,7 +144,10 @@ function buildForm() {
     say('');
     await withBusy(button, async () => {
       try {
-        const { followup } = await api.post(base, readForm(form));
+        const { followup } = await api.post(base, {
+          ...readForm(form),
+          visibleToStudent: form.elements.namedItem('visibleToStudent').checked,
+        });
         followups.unshift(followup);
         form.reset();
         renderHistory();

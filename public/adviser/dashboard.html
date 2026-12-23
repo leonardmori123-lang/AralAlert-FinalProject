@@ -33,6 +33,10 @@
         </div>
         <div class="head-tools">
           <label class="filter"
+            >Subject
+            <select id="subject-filter"></select
+          ></label>
+          <label class="filter"
             >Section
             <select id="section-filter">
               <option value="">All sections</option>
@@ -53,6 +57,7 @@
       <p class="print-only" id="print-line"></p>
 
       <p class="status-line" id="status" role="status"></p>
+      <p class="note" id="model-note" hidden></p>
       <ul class="counts" id="counts" aria-label="Students by risk level"></ul>
       <div id="worklist"></div>
     </main>

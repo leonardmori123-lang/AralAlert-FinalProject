@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { classCsvTemplate } from '../../../import/template.js';
 import { parseBody } from '../../../middleware/validate.js';
-import { SUBJECT } from '../../../ml/subject.js';
+import { SUBJECT, SUBJECTS, modelNote } from '../../../ml/subject.js';
 
 const importSchema = z.object({
   sectionCode: z
@@ -56,6 +56,7 @@ export function createImportRouter({ pool, classImport }) {
     );
     res.json({
       subject: { code: SUBJECT.code, name: SUBJECT.name },
+      subjects: SUBJECTS.map(({ code, name }) => ({ code, name, modelNote: modelNote(code) })),
       sections: rows,
     });
   });

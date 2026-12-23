@@ -1,4 +1,4 @@
-// Adviser: pick a section and a CSV file for the one subject of the system, upload it, and show
+// Adviser: pick a subject, a section and a CSV file, upload it, and show
 // either the scored summary or every problem by line and column. A second
 // upload of the same class is a sync: missing students are removed only after
 // the adviser confirms.
@@ -6,13 +6,11 @@
 import { api, ApiError } from '../api.js';
 import { initLayout } from '../layout.js';
 import { announce, clear, clearFormErrors, el, showFormErrors, withBusy } from '../ui.js';
-import { showSubject } from './subject.js';
 
 const form = document.getElementById('import-form');
 const result = document.getElementById('result');
 const datalist = document.getElementById('my-sections');
 const subjectInput = document.getElementById('subjectCode');
-const subjectName = document.getElementById('subject-name');
 const subjectHint = document.getElementById('subject-hint');
 const sectionInput = document.getElementById('sectionCode');
 const programInput = document.getElementById('program');
@@ -67,7 +65,7 @@ function confirmRemovals(message) {
 function showSummary(summary) {
   clear(result);
   result.className = 'result';
-  const { students, section, byRisk } = summary;
+  const { students, section, byRisk, subject, modelNote } = summary;
 
   const counts = el(
     'ul',
@@ -83,7 +81,8 @@ function showSummary(summary) {
   );
 
   const parts = [
-    el('h2', { text: `${section.code}: ${students.total} students scored` }),
+    el('h2', { text: `${subject.code} ${section.code}: ${students.total} students scored` }),
+    modelNote ? el('p', { text: modelNote }) : '',
     el('p', {
       text: `${students.created} added, ${students.updated} updated, ${students.removed} removed${
         section.created ? '. The section was created.' : '.'
@@ -102,7 +101,11 @@ function showSummary(summary) {
     el(
       'div',
       { class: 'result-actions' },
-      el('a', { class: 'button', href: '/adviser/dashboard', text: 'Open the worklist' }),
+      el('a', {
+        class: 'button',
+        href: `/adviser/dashboard?subject=${encodeURIComponent(subject.code)}`,
+        text: 'Open the worklist',
+      }),
     ),
   );
   result.append(...parts);
@@ -157,34 +160,30 @@ function showProblems(error) {
   result.hidden = false;
 }
 
-// The system has one subject, so the field is fixed text. The code still goes to the
-// server in the hidden field, which checks it again. A dropdown can come back when a
-// second subject has its own settings and its own trained model.
-function fillSubject(subject) {
-  if (!subject) return;
-  subjectInput.value = subject.code;
-  subjectName.value = `${subject.code} ${subject.name}`;
-  subjectHint.textContent = 'Fixed. This model is trained only for this subject.';
-  showSubject(subject);
+let subjects = [];
+
+// The hint warns when the model was not made for the chosen subject.
+function syncSubject() {
+  const chosen = subjects.find((s) => s.code === subjectInput.value);
+  subjectHint.textContent = chosen?.modelNote ?? 'The file holds one class in this subject.';
+  const inSubject = sections.filter((s) => s.subjectCode === subjectInput.value);
+  datalist.replaceChildren(
+    ...inSubject.map((s) =>
+      el('option', { value: s.code, label: `${s.code} (${s.studentCount} students)` }),
+    ),
+  );
+  syncSectionFields();
 }
 
 async function loadSections() {
   try {
     const data = await api.get('/api/adviser/sections');
     sections = data.sections;
-    fillSubject(data.subject);
+    subjects = data.subjects;
   } catch {
     sections = []; // the section list is only a convenience
-    subjectName.placeholder = 'The subject could not be loaded. Reload the page.';
   }
-  datalist.replaceChildren(
-    ...sections.map((s) =>
-      el('option', {
-        value: s.code,
-        label: `${s.code} · ${s.subjectCode} (${s.studentCount} students)`,
-      }),
-    ),
-  );
+  syncSubject();
 }
 
 async function postImport(body) {
@@ -230,7 +229,6 @@ form.addEventListener('submit', async (event) => {
       showSummary(summary);
       announce(`Imported ${summary.students.total} students.`);
       await loadSections();
-      syncSectionFields();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'IMPORT_CANCELLED') {
         announce(error.message);
@@ -248,7 +246,16 @@ form.addEventListener('submit', async (event) => {
 
 sectionInput.addEventListener('input', syncSectionFields);
 sectionInput.addEventListener('change', syncSectionFields);
+subjectInput.addEventListener('change', () => {
+  // A section filled in for another subject must not stay locked.
+  programInput.disabled = false;
+  yearInput.disabled = false;
+  syncSubject();
+});
+
+// The worklist sends its subject along, so an empty subject opens ready to import.
+const asked = new URLSearchParams(location.search).get('subject');
+if ([...subjectInput.options].some((o) => o.value === asked)) subjectInput.value = asked;
 
 await initLayout();
 await loadSections();
-syncSectionFields();

@@ -2,6 +2,7 @@
 // model_versions, so the page always describes the model that scores students.
 
 import { Router } from 'express';
+import { SUBJECTS } from '../../ml/subject.js';
 import { AppError } from '../../middleware/errors.js';
 import { FEATURES } from '../../ml/config.js';
 
@@ -41,6 +42,8 @@ export function createModelReportRouter({ pool }) {
       // The subject this model was trained for, with its grading rules. A model file from
       // before subjects were chosen (version 1) has none.
       subject: model.subject ?? null,
+      // Other subjects an adviser can import. This model scores them without being made for them.
+      otherSubjects: SUBJECTS.filter((s) => s.code !== model.subject?.code).map((s) => s.code),
       dataset: {
         name: dataset.name,
         rows: dataset.trainRows + dataset.testRows,

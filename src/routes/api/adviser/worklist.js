@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { RISK_LEVELS } from '../../../ml/config.js';
 import { reasonText } from '../../../ml/explain.js';
-import { SUBJECT } from '../../../ml/subject.js';
+import { SUBJECT, SUBJECTS, findSubject, modelNote } from '../../../ml/subject.js';
 import { actionText } from '../../../services/recommendations.js';
 import { worklistCsv, worklistFileName } from '../../../services/worklist-csv.js';
 
@@ -53,12 +53,12 @@ const WORKLIST_SQL = `
     ORDER BY created_at DESC, id DESC
     OFFSET 1 LIMIT 1
   ) prev ON true
-  WHERE sec.adviser_id = $1
+  WHERE sec.adviser_id = $1 AND sec.subject_code = $2
   ORDER BY array_position(ARRAY['At-Risk', 'Average', 'Good', 'Excellent'], p.risk_level) NULLS LAST,
            (p.probabilities->>'At-Risk')::numeric DESC NULLS LAST,
            s.last_name, s.first_name`;
 
-const toRow = (row) => ({
+const toRow = (row, subject) => ({
   id: row.id,
   studentNo: row.student_no,
   firstName: row.first_name,
@@ -69,28 +69,38 @@ const toRow = (row) => ({
   moved: movedDirection(row.risk_level, row.previous_risk_level),
   borderline: isBorderline(row.probabilities),
   topReason: row.top_factors?.[0] ? reasonText(row.top_factors[0]) : null,
-  action: row.recommendations?.[0] ? actionText(row.recommendations[0]) : null,
+  action: row.recommendations?.[0] ? actionText(row.recommendations[0], subject) : null,
   lowConfidence: row.low_confidence ?? false,
   scoredAt: row.created_at,
 });
 
-async function loadWorklist(pool, adviserId) {
-  const { rows } = await pool.query(WORKLIST_SQL, [adviserId]);
-  return rows.map(toRow);
+// ?subject=PC%20318 picks a subject. Anything else means the main one.
+const chosenSubject = (req) => findSubject(req.query.subject) ?? SUBJECT;
+
+async function loadWorklist(pool, adviserId, subject) {
+  const { rows } = await pool.query(WORKLIST_SQL, [adviserId, subject.code]);
+  return rows.map((row) => toRow(row, subject));
 }
 
 export function createWorklistRouter({ pool, audit }) {
   const router = Router();
 
   router.get('/worklist', async (req, res) => {
-    const students = await loadWorklist(pool, req.user.id);
-    res.json({ subject: { code: SUBJECT.code, name: SUBJECT.name }, students });
+    const subject = chosenSubject(req);
+    const students = await loadWorklist(pool, req.user.id, subject);
+    res.json({
+      subject: { code: subject.code, name: subject.name },
+      subjects: SUBJECTS.map(({ code, name }) => ({ code, name })),
+      modelNote: modelNote(subject.code),
+      students,
+    });
   });
 
-  // The same list as a download. ?section=BSIT-3A keeps one section, like the filter on the page.
+  // The same list as a download. ?subject= and ?section= work like the choices on the page.
   router.get('/worklist.csv', async (req, res) => {
     const section = typeof req.query.section === 'string' ? req.query.section.slice(0, 40) : '';
-    const all = await loadWorklist(pool, req.user.id);
+    const subject = chosenSubject(req);
+    const all = await loadWorklist(pool, req.user.id, subject);
     const students = section ? all.filter((s) => s.sectionCode === section) : all;
 
     // Counts only: the file holds student names, the log never does.
@@ -98,13 +108,13 @@ export function createWorklistRouter({ pool, audit }) {
       userId: req.user.id,
       action: 'worklist_export',
       entity: 'worklist',
-      details: { students: students.length, section: section || null },
+      details: { students: students.length, subject: subject.code, section: section || null },
       ip: req.ip,
     });
 
     res.set({
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${worklistFileName(SUBJECT.code)}"`,
+      'Content-Disposition': `attachment; filename="${worklistFileName(subject.code)}"`,
       'Cache-Control': 'no-store',
     });
     res.send(worklistCsv(students));

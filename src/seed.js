@@ -321,7 +321,7 @@ export async function seed(
          SELECT t.student_no, t.first_name, t.last_name, t.section_id, t.user_id
          FROM jsonb_to_recordset($1::jsonb)
            AS t(student_no text, first_name text, last_name text, section_id int, user_id int)
-         ON CONFLICT (student_no) DO NOTHING`,
+         ON CONFLICT (student_no, subject_code) DO NOTHING`,
         [
           JSON.stringify(
             students.map((s, i) => ({
@@ -337,9 +337,10 @@ export async function seed(
       summary.students = inserted.rowCount;
 
       const ids = (
-        await db.query('SELECT id, student_no FROM students WHERE student_no = ANY($1)', [
-          students.map((s) => s.studentNo),
-        ])
+        await db.query(
+          'SELECT id, student_no FROM students WHERE student_no = ANY($1) AND subject_code = $2',
+          [students.map((s) => s.studentNo), SUBJECT.code],
+        )
       ).rows;
       const idByNo = new Map(ids.map((row) => [row.student_no, row.id]));
       await db.query(

@@ -32,6 +32,7 @@ export const PAGES = [
   { path: '/model-report', file: 'model-report.html', roles: ['admin', 'adviser'] },
   { path: '/backtest', file: 'backtest.html', roles: ['admin', 'adviser'] },
   { path: '/student/status', file: 'student/status.html', roles: ['student'] },
+  { path: '/student/notes', file: 'student/notes.html', roles: ['student'] },
 ];
 
 function createPageHandler(page, users) {

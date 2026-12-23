@@ -1,5 +1,6 @@
 // The follow-up log of one student: what the adviser did or plans to do. Notes
 // are kept in the interventions table, so they stay when new scores arrive.
+// A note is private to the adviser unless visibleToStudent is on.
 
 import { Router } from 'express';
 import { z } from 'zod';
@@ -37,14 +38,25 @@ const newSchema = z.object({
   type: z
     .enum([DEFAULT_TYPE, ...INTERVENTION_TYPES], { error: 'Choose a type from the list.' })
     .default(DEFAULT_TYPE),
+  visibleToStudent: z.boolean({ error: 'Must be true or false.' }).default(false),
 });
 
-const statusSchema = z.object({ status });
+// A change to a saved note: its status, who can read it, or both.
+const changeSchema = z
+  .object({
+    status: status.optional(),
+    visibleToStudent: z.boolean({ error: 'Must be true or false.' }).optional(),
+  })
+  .refine((body) => body.status !== undefined || body.visibleToStudent !== undefined, {
+    message: 'Choose a status.',
+    path: ['status'],
+  });
 
 // The date is turned into text by the database, so no time zone can move it.
 const SELECT = `
   SELECT i.id, i.type, i.notes, i.status, to_char(i.follow_up_date, 'YYYY-MM-DD') AS "followUpDate",
-         i.created_at AS "createdAt", u.full_name AS author
+         i.created_at AS "createdAt", u.full_name AS author,
+         i.visible_to_student AS "visibleToStudent"
   FROM interventions i
   LEFT JOIN users u ON u.id = i.adviser_id`;
 
@@ -61,7 +73,11 @@ export function createFollowupsRouter({ pool, audit }) {
       action,
       entity: 'intervention',
       entityId: followup.id,
-      details: { status: followup.status, type: followup.type },
+      details: {
+        status: followup.status,
+        type: followup.type,
+        visibleToStudent: followup.visibleToStudent,
+      },
       ip: req.ip,
     });
 
@@ -82,11 +98,20 @@ export function createFollowupsRouter({ pool, audit }) {
     const student = await findOwnStudent(pool, req.params.id, req.user.id);
     const body = parseBody(newSchema, req.body);
     const { rows } = await pool.query(
-      `INSERT INTO interventions (student_id, prediction_id, adviser_id, type, notes, status, follow_up_date)
+      `INSERT INTO interventions (student_id, prediction_id, adviser_id, type, notes, status, follow_up_date,
+                                  visible_to_student)
        VALUES ($1, (SELECT id FROM predictions WHERE student_id = $1
-                    ORDER BY created_at DESC, id DESC LIMIT 1), $2, $3, $4, $5, $6)
+                    ORDER BY created_at DESC, id DESC LIMIT 1), $2, $3, $4, $5, $6, $7)
        RETURNING id`,
-      [student.id, req.user.id, body.type, body.notes, body.status, body.followUpDate],
+      [
+        student.id,
+        req.user.id,
+        body.type,
+        body.notes,
+        body.status,
+        body.followUpDate,
+        body.visibleToStudent,
+      ],
     );
     const followup = await one(rows[0].id);
     await log(req, 'followup_add', followup);
@@ -96,11 +121,14 @@ export function createFollowupsRouter({ pool, audit }) {
   router.patch(`${path}/:followupId`, async (req, res) => {
     const student = await findOwnStudent(pool, req.params.id, req.user.id);
     const followupId = parseId(req.params.followupId);
-    const body = parseBody(statusSchema, req.body);
+    const body = parseBody(changeSchema, req.body);
     const { rowCount } = await pool.query(
-      `UPDATE interventions SET status = $1, updated_at = now()
-       WHERE id = $2 AND student_id = $3 AND adviser_id = $4`,
-      [body.status, followupId, student.id, req.user.id],
+      `UPDATE interventions
+       SET status = coalesce($1, status),
+           visible_to_student = coalesce($2::boolean, visible_to_student),
+           updated_at = now()
+       WHERE id = $3 AND student_id = $4 AND adviser_id = $5`,
+      [body.status ?? null, body.visibleToStudent ?? null, followupId, student.id, req.user.id],
     );
     if (rowCount === 0) throw notFound();
     const followup = await one(followupId);

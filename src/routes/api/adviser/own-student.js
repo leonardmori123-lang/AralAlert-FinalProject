@@ -19,7 +19,8 @@ export function parseId(param) {
 export async function findOwnStudent(pool, param, adviserId) {
   const { rows } = await pool.query(
     `SELECT s.id, s.student_no AS "studentNo", s.first_name AS "firstName",
-            s.last_name AS "lastName", sec.code AS "sectionCode", sec.term_id AS "termId"
+            s.last_name AS "lastName", sec.code AS "sectionCode", sec.term_id AS "termId",
+            s.subject_code AS "subjectCode"
      FROM students s
      JOIN sections sec ON sec.id = s.section_id
      JOIN terms t ON t.id = sec.term_id AND t.is_current

@@ -19,6 +19,23 @@ export const SUBJECT = {
   status: 'Sample grading system, not CTU’s official grading rules',
 };
 
+// The subjects an adviser can keep class records for. The first is the main one:
+// the model was made for it. The others are scored with the same model.
+export const SUBJECTS = [
+  SUBJECT,
+  { code: 'PC 315', name: 'Networking 2' },
+  { code: 'PC 316', name: 'Systems Integration and Architecture 1' },
+  { code: 'PC 318', name: 'Database Management Systems' },
+];
+
+export const findSubject = (code) => SUBJECTS.find((s) => s.code === code) ?? null;
+
+// The warning shown beside any result of a subject the model was not made for.
+export const modelNote = (code) =>
+  code === SUBJECT.code
+    ? null
+    : `The AI model was made for ${SUBJECT.code}. It was not made or tested for ${code}, so treat this estimate with care.`;
+
 // Sample grading composition for a lecture subject. The weights add up to 1.
 export const GRADING_PARTS = [
   { key: 'quizzes', label: 'Quizzes', weight: 0.3 },

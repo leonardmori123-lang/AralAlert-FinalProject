@@ -1,6 +1,7 @@
 // Saves one class record and scores every student, in one transaction.
 //
-// A class record is this adviser's section + subject + current term. All or
+// A class record is this adviser's section + subject + current term. A student has one
+// row for each subject, so importing one subject never changes another. All or
 // nothing: a file with any wrong row saves nothing, and every problem is
 // reported by line and column. A good file creates the class if it is new,
 // adds or updates the students and this term's record for each, and stores a
@@ -14,7 +15,7 @@ import { withTransaction } from '../db.js';
 import { AppError } from '../middleware/errors.js';
 import { parseClassCsv } from '../import/class-csv.js';
 import { FEATURES, RISK_LEVELS } from '../ml/config.js';
-import { SUBJECT } from '../ml/subject.js';
+import { SUBJECTS, findSubject, modelNote } from '../ml/subject.js';
 import { storePredictions } from './predictions.js';
 import { scoreRecord } from './scoring.js';
 
@@ -50,7 +51,7 @@ function invalidFile(parsed) {
 
 function unknownSubject() {
   return new AppError(400, 'VALIDATION', 'Check the fields marked below.', {
-    subjectCode: `This model is trained only for ${SUBJECT.code} ${SUBJECT.name}.`,
+    subjectCode: `Choose one of: ${SUBJECTS.map((s) => s.code).join(', ')}.`,
   });
 }
 
@@ -68,7 +69,8 @@ function confirmRemovalsError(studentNos) {
 
 export function createClassImportService({ pool, models, audit }) {
   async function importClass({ adviserId, section, csv, confirmRemovals = false, ip = null }) {
-    if (section.subjectCode !== SUBJECT.code) throw unknownSubject();
+    const subject = findSubject(section.subjectCode);
+    if (!subject) throw unknownSubject();
 
     const parsed = parseClassCsv(csv);
     if (parsed.fileError || parsed.missingColumns.length > 0 || parsed.errors.length > 0) {
@@ -107,7 +109,7 @@ export function createClassImportService({ pool, models, audit }) {
         db.query(
           `SELECT id, adviser_id FROM sections
            WHERE code = $1 AND subject_code = $2 AND term_id = $3 FOR UPDATE`,
-          [section.code, SUBJECT.code, term.id],
+          [section.code, subject.code, term.id],
         );
       let found = (await selectSection()).rows[0];
       let created = false;
@@ -128,8 +130,8 @@ export function createClassImportService({ pool, models, audit }) {
             section.yearLevel,
             term.id,
             adviserId,
-            SUBJECT.code,
-            SUBJECT.name,
+            subject.code,
+            subject.name,
           ],
         );
         created = inserted.rowCount > 0;
@@ -145,8 +147,8 @@ export function createClassImportService({ pool, models, audit }) {
       const existing = await db.query(
         `SELECT s.student_no, sec.adviser_id
          FROM students s LEFT JOIN sections sec ON sec.id = s.section_id
-         WHERE s.student_no = ANY($1::text[])`,
-        [incomingNos],
+         WHERE s.student_no = ANY($1::text[]) AND s.subject_code = $2`,
+        [incomingNos, subject.code],
       );
       const owner = new Map(existing.rows.map((r) => [r.student_no, r.adviser_id]));
       const clashes = rows
@@ -183,10 +185,13 @@ export function createClassImportService({ pool, models, audit }) {
 
       // ---- students, this term's records, and one new prediction each
       const students = await db.query(
-        `INSERT INTO students (student_no, first_name, last_name, section_id)
-         SELECT t.student_no, t.first_name, t.last_name, $2::int
+        // A new row takes the login the student already has for another subject.
+        `INSERT INTO students (student_no, first_name, last_name, section_id, subject_code, user_id)
+         SELECT t.student_no, t.first_name, t.last_name, $2::int, $3::text,
+                (SELECT o.user_id FROM students o
+                 WHERE o.student_no = t.student_no AND o.user_id IS NOT NULL LIMIT 1)
          FROM jsonb_to_recordset($1::jsonb) AS t(student_no text, first_name text, last_name text)
-         ON CONFLICT (student_no) DO UPDATE
+         ON CONFLICT (student_no, subject_code) DO UPDATE
            SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name,
                section_id = EXCLUDED.section_id
          RETURNING id, student_no`,
@@ -199,6 +204,7 @@ export function createClassImportService({ pool, models, audit }) {
             })),
           ),
           found.id,
+          subject.code,
         ],
       );
       const studentId = new Map(students.rows.map((r) => [r.student_no, r.id]));
@@ -232,7 +238,7 @@ export function createClassImportService({ pool, models, audit }) {
       const byRisk = Object.fromEntries(RISK_LEVELS.map((level) => [level, 0]));
       let lowConfidence = 0;
       const items = rows.map((r) => {
-        const scored = scoreRecord(active.model, r.record);
+        const scored = scoreRecord(active.model, r.record, { subject });
         byRisk[scored.riskLevel]++;
         if (scored.lowConfidence) lowConfidence++;
         const id = studentId.get(r.studentNo);
@@ -249,7 +255,8 @@ export function createClassImportService({ pool, models, audit }) {
 
       return {
         section: { id: found.id, code: section.code, created },
-        subject: { code: SUBJECT.code, name: SUBJECT.name },
+        subject: { code: subject.code, name: subject.name },
+        modelNote: modelNote(subject.code),
         students: {
           total: rows.length,
           created: createdCount,
@@ -270,7 +277,7 @@ export function createClassImportService({ pool, models, audit }) {
       entityId: summary.section.id,
       details: {
         code: summary.section.code,
-        subjectCode: SUBJECT.code,
+        subjectCode: subject.code,
         rows: summary.students.total,
         created: summary.students.created,
         updated: summary.students.updated,

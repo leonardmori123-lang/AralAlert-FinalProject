@@ -43,6 +43,7 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
       '/model-report',
       '/backtest',
       '/student/status',
+      '/student/notes',
       '/change-password',
     ])('is sent from %s to the login page, which remembers where they were going', async (path) => {
       const res = await request(app).get(path);
@@ -77,6 +78,9 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
       ['adviser', '/admin/users', 403],
       ['adviser', '/student/status', 403],
       ['student', '/student/status', 200],
+      ['student', '/student/notes', 200],
+      ['adviser', '/student/notes', 403],
+      ['admin', '/student/notes', 403],
       ['student', '/admin/users', 403],
       ['student', '/adviser/dashboard', 403],
     ])('as %s, opening %s gives %i', async (role, path, status) => {

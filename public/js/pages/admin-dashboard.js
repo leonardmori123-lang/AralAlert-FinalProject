@@ -82,7 +82,9 @@ function students({ sections, risk }) {
   const total = sections.reduce((sum, s) => sum + s.students, 0);
   return block(
     'Students on class lists',
-    el('p', { text: `${plural(total, 'student', 'students')} this term, by latest result.` }),
+    el('p', {
+      text: `${plural(total, 'class record', 'class records')} this term, by latest result. A student counts once for each subject.`,
+    }),
     el(
       'ul',
       { class: 'risk-totals' },
@@ -104,8 +106,13 @@ function sectionList({ sections }) {
   return block(
     'Sections',
     table(
-      ['Section', 'Adviser', 'Students'],
-      sections.map((s) => [s.code, s.adviser ?? 'No adviser', count.format(s.students)]),
+      ['Section', 'Subject', 'Adviser', 'Students'],
+      sections.map((s) => [
+        s.code,
+        s.subjectCode,
+        s.adviser ?? 'No adviser',
+        count.format(s.students),
+      ]),
     ),
   );
 }
@@ -143,6 +150,10 @@ async function load() {
   try {
     const data = await api.get('/api/admin/overview');
     showSubject(data.subject);
+    const codes = [...new Set(data.sections.map((s) => s.subjectCode))].sort();
+    if (codes.length > 1) {
+      document.getElementById('subject-line').textContent = `Subjects: ${codes.join(', ')}`;
+    }
     if (data.term) {
       document.getElementById('term').textContent =
         `${data.term.semester} semester, ${data.term.schoolYear}`;

@@ -97,7 +97,7 @@ describe.skipIf(!hasTestDb)('adviser: worklist download', () => {
     );
     expect(log).toHaveLength(1);
     expect(log[0].user_id).toBe(adviser.id);
-    expect(log[0].details).toEqual({ students: 1, section: 'BSIT-3A' });
+    expect(log[0].details).toEqual({ students: 1, subject: 'CC 316', section: 'BSIT-3A' });
     expect(JSON.stringify(log[0])).not.toContain('Cruz');
   });
 

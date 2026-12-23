@@ -25,6 +25,6 @@ describe('the Back-test page', () => {
 
   it('is in the menu for advisers and admins only', () => {
     expect(layout.match(/\['Back-test', '\/backtest'\]/g)).toHaveLength(2);
-    expect(layout.match(/student: \[(.*)\]/)[1]).not.toContain('backtest');
+    expect(layout.match(/student: \[([\s\S]*?)\n {2}\]/)[1]).not.toContain('backtest');
   });
 });

@@ -19,7 +19,10 @@ const MENUS = {
     ['Model report', '/model-report'],
     ['Back-test', '/backtest'],
   ],
-  student: [['My status', '/student/status']],
+  student: [
+    ['My status', '/student/status'],
+    ['Adviser notes', '/student/notes'],
+  ],
 };
 
 // Shows the "Prototype" line under the top bar. It is a reminder, so a failure to load it is ignored.

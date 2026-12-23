@@ -11,12 +11,12 @@ import { topReasons } from '../ml/explain.js';
 import { SUBJECT } from '../ml/subject.js';
 import { suggestActions } from './recommendations.js';
 
-export function scoreRecord(model, record) {
+export function scoreRecord(model, record, { subject: classSubject } = {}) {
   const prediction = model.predict(record);
   const topFactors = topReasons(model.bundle, record, { riskLevel: prediction.riskLevel });
-  // The subject the model was trained for. A model file from before subjects (version 1)
-  // names none, so it gets the system's one subject.
-  const subject = model.bundle.subject ?? SUBJECT;
+  // The advice names the class's subject. Without one it names the subject the model was
+  // trained for; a model file from before subjects (version 1) names none.
+  const subject = classSubject ?? model.bundle.subject ?? SUBJECT;
   return {
     riskLevel: prediction.riskLevel,
     probabilities: prediction.probabilities,

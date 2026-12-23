@@ -75,7 +75,7 @@ function banner(report) {
 }
 
 // The subject the model was trained for, and the grading the made-up students follow.
-function subjectBlock({ subject }) {
+function subjectBlock({ subject, otherSubjects }) {
   if (!subject) {
     return block(
       'Subject',
@@ -91,6 +91,9 @@ function subjectBlock({ subject }) {
     'Subject',
     el('p', { text: `${subject.code} ${subject.name} (${subject.type} subject)` }),
     el('p', { class: 'note', text: subject.status }),
+    el('p', {
+      text: `${otherSubjects.join(', ')} can also be imported. This model scores them too, but it was not made or tested for them.`,
+    }),
     el('p', { text: `The made-up students' final grades follow this grading: ${parts}.` }),
     el('p', { class: 'note', text: 'Assumptions:' }),
     el(

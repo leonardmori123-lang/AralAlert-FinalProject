@@ -131,3 +131,8 @@
     break-inside: avoid;
   }
 }
+
+/* Subject names are long. Without a set width the list is wider than a phone. */
+#subject-filter {
+  width: min(18rem, 70vw);
+}
