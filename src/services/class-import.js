@@ -55,16 +55,50 @@ function unknownSubject() {
   });
 }
 
-function confirmRemovalsError(studentNos) {
-  const n = studentNos.length;
-  const who = n === 1 ? '1 student who is' : `${n} students who are`;
+const count = (n) => (n === 1 ? '1 student' : `${n} students`);
+
+// Students leaving this class (studentNos) and students the file would pull out of the
+// adviser's other sections (moved). Either way the adviser says yes first.
+function confirmRemovalsError(studentNos, moved) {
+  const sentences = [];
+  if (studentNos.length > 0) {
+    const who =
+      studentNos.length === 1 ? '1 student who is' : `${studentNos.length} students who are`;
+    sentences.push(
+      `This file is missing ${who} on your list now: ${studentNos.join(', ')}. They will be removed from this class.`,
+    );
+  }
+  if (moved.length > 0) {
+    const from = [...new Set(moved.map((m) => m.code))].sort().join(', ');
+    sentences.push(`This file moves ${count(moved.length)} here from ${from}.`);
+  }
   return new AppError(
     409,
     'CONFIRM_REMOVALS',
-    `This file is missing ${who} on your list now: ${studentNos.join(', ')}. They will be removed from this class. Continue?`,
+    `${sentences.join(' ')} Continue?`,
     {},
-    { studentNos },
+    { studentNos, movedNos: moved.map((m) => m.studentNo) },
   );
+}
+
+// "Niño  DELA Peña" and "nino dela pena" are the same name.
+const plain = (name) =>
+  name.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+// The login follows the student number, so a wrong number must not join two people.
+// saved: every saved row with a number from the file. A student new to this subject must
+// carry the same full name; one already in it may have the first or the last name corrected.
+function isOtherPerson(row, saved, subjectCode) {
+  const same = (s) => ({
+    first: plain(s.first_name) === plain(row.firstName),
+    last: plain(s.last_name) === plain(row.lastName),
+  });
+  // A leftover row (no class, no account, no notes) is nobody's, such as a mistyped number.
+  const mine = saved.filter((s) => s.student_no === row.studentNo && s.in_use);
+  if (mine.length === 0) return false;
+  const here = mine.find((s) => s.subject_code === subjectCode);
+  if (here) return !same(here).first && !same(here).last;
+  return !mine.some((s) => same(s).first && same(s).last);
 }
 
 export function createClassImportService({ pool, models, audit }) {
@@ -143,24 +177,36 @@ export function createClassImportService({ pool, models, audit }) {
         });
       }
 
-      // ---- students who already belong to someone else's class stop the import
-      const existing = await db.query(
-        `SELECT s.student_no, sec.adviser_id
-         FROM students s LEFT JOIN sections sec ON sec.id = s.section_id
-         WHERE s.student_no = ANY($1::text[]) AND s.subject_code = $2`,
-        [incomingNos, subject.code],
-      );
-      const owner = new Map(existing.rows.map((r) => [r.student_no, r.adviser_id]));
-      const clashes = rows
-        .filter((r) => {
-          const ownerId = owner.get(r.studentNo) ?? null;
-          return ownerId !== null && ownerId !== adviserId;
-        })
-        .map((r) => ({
-          line: r.line,
-          column: 'student_no',
-          message: "belongs to another adviser's class",
-        }));
+      // ---- students in someone else's class, or saved under another name, stop the import
+      const saved = (
+        await db.query(
+          `SELECT s.student_no, s.subject_code, s.first_name, s.last_name, sec.adviser_id,
+                  sec.id AS section_id, sec.code, sec.term_id,
+                  (sec.id IS NOT NULL OR s.user_id IS NOT NULL
+                   OR EXISTS (SELECT 1 FROM interventions i WHERE i.student_id = s.id)) AS in_use
+           FROM students s LEFT JOIN sections sec ON sec.id = s.section_id
+           WHERE s.student_no = ANY($1::text[])`,
+          [incomingNos],
+        )
+      ).rows;
+      const inSubject = saved.filter((r) => r.subject_code === subject.code);
+      const owner = new Map(inSubject.map((r) => [r.student_no, r.adviser_id]));
+      const wrong = (line, message) => ({ line, column: 'student_no', message });
+      const clashes = rows.flatMap((r) => {
+        const ownerId = owner.get(r.studentNo) ?? null;
+        if (ownerId !== null && ownerId !== adviserId) {
+          return [wrong(r.line, "belongs to another adviser's class")];
+        }
+        if (isOtherPerson(r, saved, subject.code)) {
+          return [
+            wrong(
+              r.line,
+              'is already saved under a different name. Check the number and spelling.',
+            ),
+          ];
+        }
+        return [];
+      });
       if (clashes.length > 0) {
         throw invalidFile({
           errors: clashes,
@@ -178,7 +224,14 @@ export function createClassImportService({ pool, models, audit }) {
       const incomingSet = new Set(incomingNos);
       const missing = current.rows.map((r) => r.student_no).filter((no) => !incomingSet.has(no));
       missing.sort();
-      if (missing.length > 0 && !confirmRemovals) throw confirmRemovalsError(missing);
+      // In another of this adviser's sections this term, so this file would move them.
+      const moved = inSubject
+        .filter((r) => r.section_id !== null && r.section_id !== found.id && r.term_id === term.id)
+        .map((r) => ({ studentNo: r.student_no, code: r.code }))
+        .sort((a, b) => a.studentNo.localeCompare(b.studentNo));
+      if ((missing.length > 0 || moved.length > 0) && !confirmRemovals) {
+        throw confirmRemovalsError(missing, moved);
+      }
 
       const createdCount = incomingNos.filter((no) => !inClass.has(no)).length;
       const updatedCount = incomingNos.length - createdCount;
@@ -208,6 +261,13 @@ export function createClassImportService({ pool, models, audit }) {
         ],
       );
       const studentId = new Map(students.rows.map((r) => [r.student_no, r.id]));
+      // A linked account shows the name on the class record, so a correction reaches it.
+      await db.query(
+        `UPDATE users u SET full_name = s.first_name || ' ' || s.last_name
+         FROM students s
+         WHERE s.user_id = u.id AND u.role = 'student' AND s.id = ANY($1::int[])`,
+        [[...studentId.values()]],
+      );
 
       const records = await db.query(
         `INSERT INTO student_records (student_id, term_id, attendance_rate, study_hours_week, prelim_grade,

@@ -70,6 +70,13 @@ export function parseClassCsv(text) {
   if (typeof text !== 'string' || stripBom(text).trim() === '') {
     return result({ fileError: 'The file is empty.' });
   }
+  // The file was not saved as UTF-8, so letters such as ñ were already lost when it was read.
+  if (text.includes('\uFFFD')) {
+    return result({
+      fileError:
+        'Some letters in this file could not be read, such as ñ. In Excel, save it as "CSV UTF-8" and upload it again.',
+    });
+  }
 
   let header = [];
   let records;

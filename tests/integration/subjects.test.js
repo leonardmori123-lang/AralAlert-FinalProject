@@ -171,7 +171,8 @@ describe.skipIf(!hasTestDb)('more than one subject', () => {
     const second = (await jose.get('/api/student/status?subject=PC%20318')).body;
     expect(second.subject.code).toBe(DB);
     expect(second.modelNote).toContain('PC 318');
-    expect(JSON.stringify([second.reasons, second.actions])).not.toContain('CC 316');
+    expect(JSON.stringify(second.actions)).not.toContain('CC 316');
+    for (const r of second.reasons) expect(r.text).toContain('the subject the model was made for');
   });
 
   it('keeps showing the subjects the student is still in after leaving one', async () => {

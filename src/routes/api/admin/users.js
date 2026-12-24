@@ -198,6 +198,16 @@ export function createAdminUsersRouter({ pool, users, passwords, audit, lookupRa
       throw new AppError(409, 'SELF_LOCKOUT', 'Use Change password to change your own password.');
     }
 
+    // Class records belong to an Adviser account. Under another role nobody could open them.
+    if (roleChanges && before.role === 'adviser') {
+      const impact = await getDeleteCheck(pool, id);
+      if (impact.classRecords > 0) {
+        const message =
+          'This adviser still has class records. Delete the account, or keep the Adviser role.';
+        throw new AppError(409, 'HAS_CLASS_RECORDS', message, { role: message });
+      }
+    }
+
     const role = body.role ?? before.role;
     const changes = { ...body };
     let newLink; // the student record this save links the account to

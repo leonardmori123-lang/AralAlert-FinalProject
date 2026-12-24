@@ -81,7 +81,7 @@ describe('studentReasons', () => {
     ]);
   });
 
-  it('shows at most three, skips inputs it does not know, and names the subject it is given', () => {
+  it('shows at most three, skips inputs it does not know, and says which subject the comparison comes from', () => {
     const many = [
       worse('attendance_rate'),
       worse('gone'),
@@ -91,7 +91,7 @@ describe('studentReasons', () => {
     ];
     const reasons = studentReasons(many, { subject: OTHER });
     expect(reasons.map((r) => r.feature)).toEqual(['attendance_rate', 'prelim_grade', 'quiz_avg']);
-    for (const r of reasons) expect(r.text).toContain('XX 101');
+    for (const r of reasons) expect(r.text).toContain('CC 316, the subject the model was made for');
   });
 
   it('answers an empty list when there is nothing to say', () => {

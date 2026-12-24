@@ -43,13 +43,18 @@ const PHRASES = {
 const DIRECTIONS = { worse: 0, better: 1 };
 
 export function studentReasons(topFactors, { subject = SUBJECT } = {}) {
+  // The comparison always comes from the model's subject, so another subject must say so.
+  const group =
+    subject.code === SUBJECT.code
+      ? SUBJECT.code
+      : `${SUBJECT.code}, the subject the model was made for`;
   return (topFactors ?? [])
     .filter((f) => PHRASES[f.feature] && f.direction in DIRECTIONS)
     .slice(0, MAX_REASONS)
     .map((f) => ({
       feature: f.feature,
       direction: f.direction,
-      text: `Compared with students who are doing well in ${subject.code}, ${PHRASES[f.feature][DIRECTIONS[f.direction]]}.`,
+      text: `Compared with students who are doing well in ${group}, ${PHRASES[f.feature][DIRECTIONS[f.direction]]}.`,
     }));
 }
 
