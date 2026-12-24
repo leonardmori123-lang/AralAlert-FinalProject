@@ -29,3 +29,13 @@
   border-left: 4px solid var(--risk-at-risk);
   background: var(--paper-ruled);
 }
+
+.how-it-works {
+  max-width: 40rem;
+}
+
+.how-it-works summary {
+  padding: var(--space-2) 0;
+  font-weight: 700;
+  cursor: pointer;
+}

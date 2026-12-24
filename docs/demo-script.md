@@ -62,6 +62,7 @@ If asked what 0.870 is: it is the **macro F1**, one score from 0 to 1 that count
 levels equally.
 
 **If your mind goes blank,** start with "It is 50 trees that vote." The rest follows from there.
+The admin Dashboard also has a short version at the bottom, under **How the prediction works**.
 
 ## Timeline
 

@@ -35,6 +35,46 @@
       <div id="overview">
         <p>Loading the totals…</p>
       </div>
+      <section class="block how-it-works">
+        <h2>How the prediction works</h2>
+        <details>
+          <summary>How does the algorithm work?</summary>
+          <p>
+            AralAlert uses a <strong>Random Forest</strong>:
+            <strong>50 decision trees that vote</strong>.
+          </p>
+          <ul>
+            <li>
+              Each tree asks yes or no questions about a student until it reaches a risk level.
+            </li>
+            <li>
+              Each tree learns from a different random mix of records and inputs, so the trees
+              differ.
+            </li>
+            <li>
+              The level with the most votes wins. A student is At-Risk when at least half of the
+              trees say so.
+            </li>
+          </ul>
+        </details>
+        <details>
+          <summary>Why Random Forest?</summary>
+          <ul>
+            <li><strong>Steadier:</strong> many trees voting are steadier than one tree.</li>
+            <li>
+              <strong>Mixed inputs:</strong> it handles attendance, quizzes and grades together.
+            </li>
+            <li>
+              <strong>Tested highest:</strong> macro F1 0.870, against 0.835 for a Decision Tree and
+              0.852 for Logistic Regression.
+            </li>
+          </ul>
+          <p>
+            The lead is small, and these scores come from computer-generated students, not real
+            ones.
+          </p>
+        </details>
+      </section>
     </main>
     <noscript>
       <p class="wrap app-main">

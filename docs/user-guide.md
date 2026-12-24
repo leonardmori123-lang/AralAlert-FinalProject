@@ -1,20 +1,36 @@
 # AralAlert user guide
 
-AralAlert helps a college adviser see which students may fail this term, while there is still time
-to help. The adviser uploads a CSV of class records once a week. AralAlert scores every student as
-**Excellent**, **Good**, **Average** or **At-Risk**, names the inputs that set the student apart,
-and suggests what the adviser can do next. All records in this guide are made up.
+AralAlert helps a college adviser see which students need help this term, while there is still time
+to give it. The adviser uploads a CSV of class records, usually once a week. AralAlert rates every
+student **Excellent**, **Good**, **Average** or **At-Risk**, names the inputs that set the student
+apart and suggests what the adviser can do next.
 
-> **Link to the running system:** `PASTE THE HTTPS LINK HERE BEFORE YOU SUBMIT`
-> (the Cloudflare tunnel link on demo day, or the Render link once it is hosted).
+> **Link to the running system:** <https://aralalert.onrender.com>. It runs on a free server, so the
+> first visit can take about a minute to wake up.
+
+**Read this first.** AralAlert is a prototype. Its AI model learned from computer-generated students
+of **CC 316 Applications Development and Emerging Technologies**, so a result is not a prediction
+about a real student and it is never a grade. All names and records in this guide are made up.
+
+## Contents
+
+1. [Sign in](#1-sign-in)
+2. [Adviser: import a class](#2-adviser-import-a-class)
+3. [Adviser: the worklist](#3-adviser-the-worklist)
+4. [Adviser: a student and follow-up notes](#4-adviser-a-student-and-follow-up-notes)
+5. [Model report and back-test](#5-model-report-and-back-test)
+6. [Admin](#6-admin)
+7. [Student](#7-student)
+8. [On a phone](#8-on-a-phone)
+9. [If something goes wrong](#9-if-something-goes-wrong)
 
 ## 1. Sign in
 
-Open the link. The sign-in page asks for an email and a password.
+Open the link and enter your email and password.
 
 ![Sign-in page](screenshots/01-sign-in.png)
 
-These demo accounts exist after `npm run seed`. They use made-up people.
+These demo accounts use made-up people.
 
 | Email                     | Password                                    | Role    |
 | ------------------------- | ------------------------------------------- | ------- |
@@ -23,24 +39,28 @@ These demo accounts exist after `npm run seed`. They use made-up people.
 | `student@aralalert.test`  | the demo password                           | Student |
 | `admin@aralalert.test`    | the team's admin password (not in the repo) | Admin   |
 
-The demo password is the `DEMO_PASSWORD` value in `.env`. The example value in `.env.example` is
-only for these made-up accounts. The admin password is never written in this repository. After five
-wrong tries from one address, wait a minute. You are signed out after 30 minutes without any
-activity.
+The demo password is the `DEMO_PASSWORD` value used when the database was seeded. The admin password
+is never written in the repository.
+
+A new account gets a temporary password and must choose its own at the first sign-in. After five
+wrong tries, wait a minute. You are signed out after 30 minutes without any activity. There is no
+"forgot password" email: ask the admin to reset it.
 
 ## 2. Adviser: import a class
 
-An adviser only ever sees their own sections and students.
+An adviser only sees their own sections and students.
 
 1. Choose **Import** in the top bar.
-2. **Section code**: type the section, for example `BSIT-3C`. If the section already exists,
-   pick it from the list.
-3. **Program** and **Year level** are only needed the first time you use a new section code.
-4. **Class records (CSV file)**: choose the file. **Download the CSV template** (top right) gives
-   you a file with the right columns.
-5. Press **Import and score**.
+2. **Subject**: CC 316 is already selected. You can choose PC 315, PC 316 or PC 318 instead. One
+   file holds one class in one subject.
+3. **Section code**: type the section, for example `BSIT-3C`. If the section already exists, pick it
+   from the list.
+4. **Program** and **Year level** are only needed the first time you use a new section code.
+5. **Class records (CSV file)**: choose the file.
+6. Press **Import and score**.
 
-The CSV has one row per student:
+**Download the CSV template** (top right) gives you a file with the right columns and three made-up
+example rows (`SAMPLE-0001` to `SAMPLE-0003`). Replace those rows with your class.
 
 | Column                                  | Meaning                                  | Allowed values         |
 | --------------------------------------- | ---------------------------------------- | ---------------------- |
@@ -53,136 +73,174 @@ The CSV has one row per student:
 | `prev_gwa`                              | Previous semester GWA                    | 1 to 5                 |
 | `participation`                         | Class participation rating               | 1 to 10 (whole number) |
 
+**Early-term grade** is the running grade from quizzes, recitation and projects recorded before the
+midterm exam.
+
+If names have letters such as ñ, save the file in Excel as **CSV UTF-8**. A file whose letters
+cannot be read is refused.
+
 **If any row is wrong, nothing is saved.** AralAlert lists each problem by line and column, so you
-fix the file once and upload it again.
+fix the file and upload it again.
 
 ![Import with one wrong row: nothing saved, the problem is listed](screenshots/02-import-problem.png)
 
-When the file is clean, every student is scored and the result is a count per risk level. A student
-with no midterm grade yet is still scored, and the page says that those results are less certain.
+When the file is clean, every student is scored and you see a count for each level. A student with
+no midterm grade yet is still scored, and the page says those results are less certain.
 
 ![Import finished: 30 students scored](screenshots/03-import-scored.png)
 
-**Weekly updates.** Upload the same section again next week with the new numbers. Students are
-matched by `student_no`: their records are updated, new students are added, and each student gets a
-new result. The earlier results stay on the student's page as history.
+### Weekly updates
 
-## 3. Adviser: read the worklist
+Upload the same section and subject again with the new numbers. Students are matched by
+`student_no`: their records are updated, new students are added and each student gets a new result.
+Earlier results stay on the student's page.
 
-**Open the worklist** (or **Dashboard** in the top bar). Students who need help come first: At-Risk,
-then Average, then Good, then Excellent. Use **Section** to look at one class. The coloured counts
-at the top say how many students are at each level.
+AralAlert asks before it changes who is in a class:
 
-![Worklist, sorted by risk](screenshots/04-worklist.png)
+- **Students missing from the file** are taken off the class list after you confirm. Their records,
+  scores, notes and login are not deleted.
+- **Students who are in another of your sections** are moved only after you confirm.
 
-## 4. Adviser: open a student
+A student number that is already saved under a different name is refused, so one mistyped number
+cannot mix two students together. Check the number and the spelling in your file.
+
+## 3. Adviser: the worklist
+
+Press **Open the worklist**, or **Dashboard** in the top bar. Students who need help come first:
+At-Risk, then Average, Good and Excellent. The counts at the top say how many are at each level.
+
+![Worklist after a second weekly upload](screenshots/12-worklist-week2.png)
+
+- **Subject** and **Section** choose what you see. A subject you have not imported yet says "No
+  class record for this subject yet. Import a CSV to start."
+- **↑ Improved** and **↓ Worse** appear when the level changed since the previous upload.
+- **Borderline** means the two most likely levels are close, so read the result with care.
+- **Download CSV** saves the list you are looking at (subject and section) as a spreadsheet.
+  **Print** prints it.
+
+For PC 315, PC 316 and PC 318, a note says the model was made for CC 316 and was not tested for that
+subject.
+
+## 4. Adviser: a student and follow-up notes
 
 Press a student's name. The page shows:
 
-- **Latest result**: the risk level and how likely the model thinks each level is.
+- **Latest result**: the level, and the share of the model's trees that voted for each level.
 - **What sets this student apart**: up to three inputs where the student differs most from a typical
-  Good student. These are comparisons, not causes. A student who is doing well sees strengths
-  instead of concerns.
-- **Suggested actions**: fixed advice for the adviser, matched to the risk level and to those inputs.
-  The adviser decides what to do.
+  Good student. These are comparisons, not causes. A student who is doing well sees strengths.
+- **Suggested actions**: fixed advice matched to the level and those inputs. You decide what to do.
 - **This term's records** and **Earlier weeks**.
-- **Follow-ups**: write a note about what you did, set a status (Open, In progress or Done) and an
-  optional follow-up date. Notes are saved with your name and the date.
+- **Follow-ups**: your notes about this student.
 
-![A student page](screenshots/05-student.png)
+![A student page with a saved follow-up note](screenshots/05-student.png)
 
-## 5. Anyone signed in: model report
+### Writing a note
+
+Type the note, set a status (Open, In progress or Done) and, if you want, a follow-up date. Press
+**Save note**. It is saved with your name and the date.
+
+**Student can see this note** is ticked when you start a note. **Untick it before saving if the note
+is only for you.** You can change it later on any saved note. If the student has no account yet, the
+note waits, and they see it once the admin creates their account.
+
+## 5. Model report and back-test
 
 **Model report** explains how the AI was trained and how well it did: the training data, the test
-scores next to a simple baseline, the confusion matrix, and which inputs matter most. The page also
-says what we do **not** claim. The model was trained on computer-generated records, so its scores do
-not show how well it predicts real students.
+scores next to a simple baseline, the comparison of three algorithms, the confusion matrix and which
+inputs matter most. It also lists what we do **not** claim.
 
 ![Model report](screenshots/06-model-report.png)
 
-## 6. Admin: dashboard and accounts
+**Back-test** (advisers and admins) answers "how would the model have done on a past class?" Upload
+a CSV with the eight inputs and each student's `final_grade`, then press **Run the back-test**. Leave
+out names and student numbers. The file is not saved.
 
-The admin signs in once with the initial password and is asked to choose a new one straight away.
+![Back-test on a made-up past class](screenshots/13-backtest.png)
+
+## 6. Admin
+
 The admin's **Dashboard** shows totals only. No student is named on it.
 
 ![Admin dashboard: totals only](screenshots/10-admin-dashboard.png)
 
 - **Needs attention** appears only when there is something to do: no AI model is active, no current
-  term is set, sections with no adviser, accounts that still use a temporary password, and student
-  accounts that are not linked to a class record. The last two link to **Users**.
-- **Students on class lists** counts this term's students by their latest result: At-Risk,
-  Average, Good, Excellent and **Not scored yet**. The five numbers add up to the students on class
-  lists. They match what advisers see on their worklists.
-- **Sections** lists each section this term with its adviser and number of students.
-- **Accounts** counts active and inactive accounts for each role. **Student accounts** are logins,
-  not students on class lists, so a class of 30 can have only a few logins.
-- **Model in use** gives the version, the training date and the number of training records. It is
-  labelled **Prototype** while the model was trained on computer-generated records.
+  term is set, sections with no adviser, accounts that still use a temporary password, or student
+  accounts that are not linked to a class record.
+- **Students on class lists** counts this term's class records by their latest result. A student
+  counts once for each subject.
+- **Sections** lists each section with its subject, adviser and number of students.
+- **Accounts** counts active and inactive accounts for each role.
+- **Model in use** gives the version, training date and number of training records, labelled
+  **Prototype**.
+- **How the prediction works**, at the bottom, gives short answers to "How does the algorithm work?"
+  and "Why Random Forest?". Click a question to open it.
 
-**Users** lets the admin search accounts, create new ones, edit them, deactivate them and reset a
-password.
+**Users** lets you search accounts, create them, edit them, deactivate them, reset a password and
+delete them.
 
 ![Users page](screenshots/09-admin-users.png)
 
 ### Creating a student account
 
-A student account always belongs to one student on a class list, so the system asks for that
-student's number and nothing else about them.
+A student account belongs to one student on a class list, so you only type the student number.
 
-1. Choose **New user**, then **Student** as the role. A **Student number** box appears.
-2. Type the exact number, for example `2024-0001`. You can also paste the whole line from an
-   adviser's worklist, `2024-0001 · BSIT-3A`. The section is only used as a double-check.
-3. After a short pause the student's name and section appear under the box. Check that this is the
-   right student. Only an exact number works: there is no search and no list of names.
-4. **Full name** fills in from the class list. It cannot be typed, so an account cannot be named
-   after one student and linked to another.
-5. Type the email and choose **Create user**. The temporary password is shown once.
+1. Choose **New user**, then **Student** as the role.
+2. Type the exact number. You can also paste a line from a worklist, such as `2024-0001 · BSIT-3A`.
+3. The student's name and section appear under the box. Check that it is the right student. There is
+   no search and no list of names.
+4. **Full name** fills in from the class list and cannot be typed.
+5. Type the email and choose **Create user**. **Copy the temporary password now; it is shown once.**
 
 ![New user: student number, preview and name filled in](screenshots/11-admin-new-student.png)
 
-If the number cannot be used, the box says why:
+One login covers all of the student's subjects.
 
-| Message                                                                                | What it means and what to do                                                                       |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| No student has that number. Ask the adviser to import the class list first.            | The number is on no class list. Check it, or ask the adviser to import the class.                  |
-| No student has that number. Type just the number, like 2024-0001.                      | You pasted a line the system could not read. Type only the number, or paste the line with the `·`. |
-| 2024-0001 is in BSIT-3A, not BSIT-3B.                                                  | The pasted section does not match the record. Check you have the right student.                    |
-| This student is not enrolled in a section this term.                                   | The student is on an older class list only. Ask the adviser to import this term's list.            |
-| This student already has an account (their email). Use Reset password on that account. | One student, one account. Reset the password on the existing account.                              |
-| This student already has an account (their email). Reactivate it instead.              | The existing account was deactivated. Reactivate it.                                               |
-| Too many lookups. Wait a minute, then try again.                                       | One admin can look up 20 numbers a minute. This stops anyone stepping through numbers.             |
+| Message under the box                                                                  | What to do                                                                        |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| No student has that number. Ask the adviser to import the class list first.            | Check the number, or ask the adviser to import the class.                         |
+| No student has that number. Type just the number, like 2024-0001.                      | Type only the number, or paste the whole worklist line with the `·`.              |
+| 2024-0001 is in BSIT-3A, not BSIT-3B.                                                  | The pasted section does not match. Check you have the right student.              |
+| This student is not enrolled in a section this term.                                   | Ask the adviser to import this term's list.                                       |
+| This student already has an account (their email). Use Reset password on that account. | One student, one account. Reset the password on the existing account.             |
+| This student already has an account (their email). Reactivate it instead.              | Reactivate the existing account.                                                  |
+| Too many lookups. Wait a minute, then try again.                                       | An admin can look up 20 numbers a minute, so nobody can step through the numbers. |
 
-### Linked students
-
-The **Linked student** column shows each student account's number and section. **Not linked** means
-the account was made before linking existed, so that student cannot see their own status. It is
-also counted under **Needs attention** on the dashboard. To fix it, choose **Edit** on the account,
-type the student number and save. The name then comes from the class list.
-
-Changing an account to **Student** needs a student number. Changing it to another role removes the
-link. **Deactivating** an account keeps the link, so nobody can make a second account for the same
-student. Every account created or linked is recorded in the audit log with the student number.
+In the list, **Not linked** means a student account has no student number yet. Choose **Edit**, type
+the number and save.
 
 ### Deleting an account
 
-Use **Delete** only when an account should be gone for good. **Deactivate** keeps all the data and only stops the person from signing in.
+Use **Delete** only when an account should be gone for good. **Deactivate** keeps all the data and
+only stops the person from signing in.
 
-- **A student account:** one confirmation. Only the login is deleted. The student stays on the adviser's class list.
+- **A student account:** one confirmation. Only the login is deleted. The student stays on the
+  adviser's class list.
 - **An adviser without class records:** one confirmation.
-- **An adviser with class records:** two confirmations. The second shows how many class records and students will go. Their class records, the students on them, and those students' scores and follow-up notes are deleted.
-- You cannot delete your own account or the last active administrator.
+- **An adviser with class records:** two confirmations. Their class records, the students in them and
+  those students' scores and notes are deleted. Such an adviser cannot be changed to another role.
+- You cannot delete your own account or the last active admin.
 
-**Known gap:** a student who an earlier re-import already removed from a class stays in the database without a class, so deleting the adviser does not delete that student's records.
+A student whom an earlier import had already taken off a class is not deleted with the adviser.
 
 ## 7. Student
 
-The student account can sign in and see a **My status** page. It is a placeholder in this version:
-students do not see their own results yet.
+**My status** shows where you stand, why the estimate came out that way, what to work on and your
+own numbers. It is an estimate from a prototype, not your grade. Talk to your adviser. If you have
+records in more than one subject, choose the subject at the top.
+
+![My status](screenshots/14-student-status.png)
+
+**Adviser notes** shows the notes your adviser chose to share, with the subject, date and follow-up
+date.
+
+![Adviser notes](screenshots/15-student-notes.png)
+
+You never see other students.
 
 ## 8. On a phone
 
-Every page works on a phone. The worklist becomes a list of cards and the student page stacks in
-one column.
+Every page works on a phone. The worklist becomes a list of cards and the student page stacks in one
+column.
 
 <p>
   <img src="screenshots/07-worklist-phone.png" alt="Worklist on a phone" width="260">
@@ -191,11 +249,14 @@ one column.
 
 ## 9. If something goes wrong
 
-| What you see                                        | What to do                                                                                                |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| "The page is out of date. Reload it and try again." | You opened the link over plain `http`. Use the `https` link, or see the Setup requirements in the README. |
-| "Too many failed attempts. Wait a minute"           | Wait a minute and sign in again.                                                                          |
-| "The file has problems. Nothing was saved."         | Fix the lines in the table and upload the file again.                                                     |
-| Signed out suddenly                                 | You were idle for 30 minutes. Sign in again.                                                              |
-| "Type just the number, like 2024-0001."             | Admin > Users: type only the student number, or paste the worklist line with the `·` in it.               |
-| "Too many lookups. Wait a minute"                   | Admin > Users: wait a minute, then type the student number again.                                         |
+| What you see                                               | What to do                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| The page takes a long time to open the first time          | The free server is waking up. Wait about a minute.                       |
+| "Too many failed attempts. Wait a minute, then try again." | Wait a minute and sign in again.                                         |
+| "The page is out of date. Reload it and try again."        | Reload the page. Make sure the address starts with `https://`.           |
+| Signed out suddenly                                        | You were idle for 30 minutes. Sign in again.                             |
+| "Some rows have problems. Nothing was saved."              | Fix the lines in the table and upload the file again.                    |
+| "Some letters in this file could not be read, such as ñ."  | In Excel, save the file as **CSV UTF-8** and upload it again.            |
+| "is already saved under a different name"                  | Check that student's number and the spelling of the name in your file.   |
+| "The file has more than 500 student rows."                 | Split the file by section.                                               |
+| "Change your class lists?"                                 | Read it. **Continue** only if those students should be removed or moved. |

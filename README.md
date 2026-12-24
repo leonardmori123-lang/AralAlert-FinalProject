@@ -1,26 +1,67 @@
 # AralAlert
 
-An early-warning web system that predicts the end-of-term academic risk of Filipino college
-students on the 1.00–5.00 grading scale. The AI is a Random Forest model that we train ourselves
-and that runs inside our own Node.js server: no external AI API and no chatbot.
+An early-warning web system for college advisers. It reads a class record and estimates each
+student's end-of-term risk on the 1.00–5.00 grading scale, so the adviser can talk to them while
+there is still time. The AI is a Random Forest model that we train ourselves and that runs inside
+our own Node.js server: no external AI API and no chatbot.
+
+It is built for one subject, **CC 316 Applications Development and Emerging Technologies**. It is a
+prototype: the model learned from computer-generated students, so its results are not predictions
+about real ones.
 
 Final project for Applications Development and Emerging Technologies (Track A: Web Development +
 AI).
 
-- **Running system:** `PASTE THE HTTPS LINK HERE BEFORE YOU SUBMIT`
+- **Running system:** <https://aralalert.onrender.com> (a free server, so the first visit can take
+  about a minute to wake up)
 - **User guide with screenshots:** [docs/user-guide.md](docs/user-guide.md)
 - **Demo script and likely questions:** [docs/demo-script.md](docs/demo-script.md)
-- **Model report (in the app):** sign in, then open **Model report**
-- **Back-test (in the app):** sign in as an adviser or admin, then open **Back-test**
+- **Related research:**
+  [docs/AralAlert_Related_Research_Review_corrected.pdf](docs/AralAlert_Related_Research_Review_corrected.pdf)
+
+## What it does
+
+**Adviser**
+
+- Imports a CSV of class records, one class in one subject at a time. A file with a wrong row saves
+  nothing and lists each problem by line and column.
+- Sees a worklist with the students who need help first, filtered by subject and section. Tags show
+  who **Improved** or got **Worse** since the last upload and whose result is **Borderline**. The
+  list can be downloaded as CSV or printed.
+- Opens a student to see the result, up to three reasons, suggested actions, this term's records and
+  earlier weeks.
+- Writes follow-up notes and chooses whether the student can see each one.
+- Reads the model report and runs a back-test on a past class.
+
+**Student**
+
+- **My status**: where they stand, why, and what to work on.
+- **Adviser notes**: the notes their adviser chose to share, including notes written before the
+  student account existed.
+
+**Admin**
+
+- A dashboard with totals only, and user accounts (create, edit, deactivate, reset password,
+  delete). A student account is made from the student's number.
+
+### Subjects
+
+CC 316 is the main subject and the one selected by default. An adviser can also keep class records
+for **PC 315** Networking 2, **PC 316** Systems Integration and Architecture 1 and **PC 318**
+Database Management Systems. The same model scores them, but it was **not made or tested for
+them**, and the pages say so beside their results.
 
 ## Try it online (for the instructor)
 
-1. Open the link above. It must start with `https://`.
+1. Open <https://aralalert.onrender.com> and wait for the sign-in page.
 2. Sign in as `adviser@aralalert.test` with the demo password the team gave you.
-3. Choose **Import**, type the section code `BSIT-3C`, program `BSIT`, year level 3rd year, and
-   upload `demo/BSIT-3C-week1.csv` from this repository. (`demo/BSIT-3C-week1-one-wrong-row.csv`
-   shows the error report; `demo/BSIT-3C-week2.csv` is the next week's update.)
+3. Choose **Import**, leave the subject on CC 316, type the section code `BSIT-3C`, program `BSIT`,
+   year level 3rd year, and upload `demo/BSIT-3C-week1.csv` from this repository.
+   (`demo/BSIT-3C-week1-one-wrong-row.csv` shows the error report; `demo/BSIT-3C-week2.csv` is the
+   next week's update.) If the page asks whether to move 30 students from another section, the file
+   was already imported there: press **Cancel** and pick that section instead.
 4. Open the worklist, then a student, then the model report.
+5. Sign in as `student@aralalert.test` to see the student side.
 
 Nothing needs to be installed. All students in the demo files are made up.
 
@@ -61,7 +102,7 @@ npm install
 cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
 # edit .env: DATABASE_URL, SESSION_SECRET, ADMIN_INITIAL_PASSWORD (keep NODE_ENV=development)
 npm run db:migrate      # creates the tables (safe to run again)
-npm run seed            # admin, demo accounts, 80 made-up students, model v3 (safe to run again)
+npm run seed            # admin, demo accounts, 80 made-up CC 316 students, model v3 (safe to run again)
 npm run dev             # http://localhost:3000
 ```
 
@@ -79,16 +120,16 @@ The password is only set when an account is created. If the demo accounts alread
 want your own `DEMO_PASSWORD` on them, run `npm run seed -- --reset-demo-passwords`. It also signs
 those accounts out. It never touches the admin account.
 
-| Email                     | Role    | What you see                                       |
-| ------------------------- | ------- | -------------------------------------------------- |
-| `admin@aralalert.test`    | Admin   | Users page (create, edit, deactivate, reset)       |
-| `adviser@aralalert.test`  | Adviser | Sections BSIT-3A and BSIT-3B                       |
-| `adviser2@aralalert.test` | Adviser | Section BSCS-2A                                    |
-| `student@aralalert.test`  | Student | A "My status" page (a placeholder in this version) |
+| Email                     | Role    | What you see                                               |
+| ------------------------- | ------- | ---------------------------------------------------------- |
+| `admin@aralalert.test`    | Admin   | Dashboard and Users pages                                  |
+| `adviser@aralalert.test`  | Adviser | Sections BSIT-3A and BSIT-3B                               |
+| `adviser2@aralalert.test` | Adviser | Section BSCS-2A                                            |
+| `student@aralalert.test`  | Student | My status and Adviser notes for Juan Dela Cruz (2024-0001) |
 
 ### Show it online with a Cloudflare tunnel
 
-Until the app is on Render, a laptop can serve it to anyone with a link. Sign-in cookies are
+If the hosted site is down, a laptop can serve the app to anyone with a link. Sign-in cookies are
 `secure` in production mode, so the page must be opened over `https`, which the tunnel provides.
 
 1. In `.env` set `NODE_ENV=production` and a real `SESSION_SECRET` (32+ characters).
@@ -103,9 +144,9 @@ secure cookie doing its job. For work on your own computer, use `NODE_ENV=develo
 
 **AI model.** A Random Forest classifier written by us in `src/ml/` (no AI library, no outside
 service). Input: eight class-record values. Output: a risk level (Excellent, Good, Average or
-At-Risk) and a probability for each level. The trained model is the file `models/model-v3.json`,
-which the server loads at startup. A Logistic Regression written by us is the baseline it is
-compared with.
+At-Risk) and the share of trees voting for each level. The trained model is the file
+`models/model-v3.json`, which the server loads at startup. A Decision Tree and a Logistic
+Regression, also written by us, are what it is compared with.
 
 **Runtime libraries** (`dependencies` in `package.json`):
 
@@ -175,15 +216,22 @@ service.
 | `npm run validate-uci`        | Cross-checks the model on the public UCI dataset (see below)                      |
 | `npm run db:migrate`          | Applies the SQL files in `db/migrations/` that have not run yet                   |
 | `npm run seed`                | Adds the admin, demo accounts, 80 made-up students and model v3                   |
+| `npm run scan-secrets`        | Looks for passwords and keys committed by mistake (CI runs it too)                |
 
 ## The AI model
 
-AralAlert predicts each student's end-of-term risk level (Excellent, Good, Average or At-Risk) from
-eight values: attendance, weekly study hours, early-term grade, midterm grade (optional early in the
-term), quiz average, activity average, previous semester GWA and participation. Grade bands live in
-`src/ml/config.js`.
+AralAlert estimates each student's end-of-term risk level from eight values: attendance, weekly
+study hours, early-term grade, midterm grade (may be blank early in the term), quiz average,
+activity average, previous semester GWA and participation.
 
-Everything in `src/ml/` is our own code, with no AI library and no outside AI service:
+| Risk level | Final grade | What the student is told       |
+| ---------- | ----------- | ------------------------------ |
+| Excellent  | 1.00–1.50   | On track for honors            |
+| Good       | 1.75–2.25   | Doing well                     |
+| Average    | 2.50–3.00   | Passing, but close to the line |
+| At-Risk    | above 3.00  | Needs attention                |
+
+Everything in `src/ml/` is our own code:
 
 | File               | What it does                                                                   |
 | ------------------ | ------------------------------------------------------------------------------ |
@@ -193,82 +241,75 @@ Everything in `src/ml/` is our own code, with no AI library and no outside AI se
 | `preprocessing.js` | Duplicates, median fill, IQR outlier caps, standardization                     |
 | `metrics.js`       | Stratified split and k-fold, precision, recall, F1, confusion matrix           |
 | `importance.js`    | Permutation feature importance                                                 |
+| `explain.js`       | The reasons shown for a student                                                |
 | `trainer.js`       | The whole pipeline: cross-validated grid search, threshold tuning, test report |
 | `predictor.js`     | Loads a model file and predicts one student                                    |
+| `subject.js`       | The subjects, the sample grading system and the assumed mix of grades          |
 
-`npm run train` runs 5-fold cross-validation over 12 forest settings (about a minute and a half),
-then scores the chosen forest and the baseline on a 20% test set that training never sees. Add
-`-- --reuse models/model-v3.json` to skip the grid search and reuse that model's settings. The
-server loads `models/model-v3.json` at startup and refuses to start without it.
+### Data
 
-Results for model v1 (full report in `models/model-v1.report.txt`):
+The 2,000 training records are computer-generated for CC 316. `npm run generate-data` gives each
+made-up student a final percentage, splits it into four grading parts (quizzes 30%, recitation 20%,
+projects 10%, term exam 40%) and derives the eight inputs from them. The risk level comes from the
+percentage-to-grade table, not from a formula over the inputs. The grading system is a **sample**
+we made up, modeled on lecture-subject grading. It is not CTU's official grading rules. The mix of
+grades (Excellent 10%, Good 35%, Average 40%, At-Risk 15%) is our assumption.
 
-| Score                             | Random Forest | Baseline | Target |
-| --------------------------------- | ------------- | -------- | ------ |
-| Macro F1, 5-fold cross-validation | 0.816 ± 0.018 | 0.816    |        |
-| Macro F1, test set                | 0.798         | 0.786    | 0.80   |
-| At-Risk recall, test set          | 0.838         | 0.857    | 0.85   |
-| At-Risk recall, cross-validation  | 0.893         |          | 0.85   |
+### Training and results
 
-The test scores are just under the targets while cross-validation is above them. The test set has
-105 At-Risk students, so the 0.012 recall gap is about one student. We did not retune on the test
-set to close it, since that would make the test score meaningless. Early-term and midterm grades are by
-far the strongest signals. The forest beats the baseline on macro F1 by only 0.012, and the
-baseline has slightly higher At-Risk recall on the test set; we report both as they are.
+`npm run train` removes duplicates, keeps 20% of the records (401) as a test set, and tries 12
+forest settings with 5-fold cross-validation on the other 1,599. It takes about a minute and a
+half. The chosen forest has 50 trees, depth 8, and looks at half of the inputs at each split.
+Add `-- --reuse models/model-v3.json` to skip the grid search.
 
-### Revision in progress: model v3 for one subject
+| Algorithm           | Macro F1, cross-validation | Macro F1, test | Accuracy, test | At-Risk recall, test |
+| ------------------- | -------------------------- | -------------- | -------------- | -------------------- |
+| Random Forest       | 0.833                      | 0.870          | 86.5%          | 87.9%                |
+| Decision Tree       | 0.800                      | 0.835          | 84.0%          | 83.3%                |
+| Logistic Regression | 0.817                      | 0.852          | 86.0%          | 83.3%                |
 
-Our teacher asked us to build the system for one subject instead of a general class. Model v3 is
-for **CC 316 Applications Development and Emerging Technologies** (a lecture subject). The subject,
-its grading parts, the percentage-to-grade table and the assumed mix of grades are in
-`src/ml/subject.js`, and the model file records them. The grading system is a **sample** we made up, modeled
-on lecture-subject grading. It is not CTU's official grading rules, and the report pages say so.
+Our targets were macro F1 0.80 and At-Risk recall 85%, and the forest meets both. It beats Logistic
+Regression by only 0.018 macro F1. Early-term grade and midterm grade are by far the strongest
+inputs. The full report is in `models/model-v3.report.txt`, and the **Model report** page in the app
+shows the same numbers.
 
-`npm run generate-data` builds each made-up student from a final percentage, splits it into the
-four grading parts (quizzes 30%, recitation 20%, projects 10%, term exam 40%), and derives the
-eight inputs from the parts and the final percentage. The label comes from the transmutation table, not from a formula
-over the inputs. The "prelim grade" input is now the **early-term grade**: the running grade from
-quizzes, recitation and projects recorded before the midterm exam.
+**These numbers come from invented students.** They show that the pipeline works. They do not say
+how well the system would do on a real class. (Model v3 also scores higher than our first model,
+but the data changed, so that is not an improvement in the method.)
 
-Results for model v3 on the made-up CC 316 data (`models/model-v3.report.txt`): macro F1 0.870 and
-At-Risk recall 0.879 on the test set, accuracy 86.5%, against 0.852 macro F1 for the baseline. These
-numbers come from invented students, so they show the pipeline works. They do not say how well the
-system would do on a real class. The running app uses model v3; running `npm run seed` once on a database that has an older model makes v3 the active model.
+### Back-test
 
-**Back-test.** The **Back-test** page answers "how would the model have done on a past class?"
-An adviser or admin uploads a CSV with the eight inputs and each student's real `final_grade`
+The **Back-test** page answers "how would the model have done on a past class?" An adviser or admin
+uploads a CSV with the eight inputs and each student's real `final_grade`
 (`demo/past-class-backtest.csv` is a made-up example; names and student numbers are not needed). The
-model scores the inputs, the final grades become risk levels with the same table the model was trained
-on, and the page shows the confusion matrix, accuracy, macro F1 and At-Risk recall for that class,
-checked against the matrix the same way the Model report is. It is calculated in memory and never
-saved; the audit log keeps only the number of students. When an adviser gives written permission
-for anonymized records, this is how real reliability can be shown without retraining.
+page shows the confusion matrix, accuracy, macro F1 and At-Risk recall for that class. Nothing from
+the file is saved; the audit log keeps only the number of students. With an adviser's written
+permission to use anonymized records, this is how real reliability could be measured.
 
-**UCI cross-check.** Download "Student Performance" from
-[UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put
-`student-mat.csv` in `data/uci/`, and run `npm run validate-uci`. The mapping is explained at the
-top of `scripts/validate-uci.js`.
+### UCI cross-check
+
+`npm run validate-uci` runs the same pipeline on the public
+[UCI Student Performance](https://archive.ics.uci.edu/dataset/320/student+performance) data
+(CC BY 4.0). Download `student-mat.csv` into `data/uci/` first. The mapping of columns is explained
+at the top of `scripts/validate-uci.js`.
 
 ### Why a Random Forest
 
-We chose it because it suits this data and because we can compare it with a simpler model:
-
-- The inputs are a mix of percentages, grades and ratings, and a forest needs no special scaling.
-- One decision tree memorizes its training data. A forest averages many trees, each trained on a
-  different sample, which steadies the answer.
-- It gives a probability for each risk level and a measure of which inputs it uses, which is what
-  the "What sets this student apart" list builds on.
-- We checked it against Logistic Regression on the same test set instead of assuming it is better:
-  macro F1 0.798 against 0.786. The gap is small, and we say so on the model report page.
+- The inputs are a mix of percentages, grades and ratings, and trees handle them without trouble.
+- One decision tree follows its training data too closely. A forest averages many trees, each
+  trained on a different sample, which steadies the answer.
+- The share of trees voting for each level shows how sure the model is.
+- We checked it against a Decision Tree and Logistic Regression on the same test set instead of
+  assuming it is better.
 
 Published studies point the same way, with limits. Yağcı (2022) compared six algorithms on 1,854
 university students and found Random Forest tied for the best accuracy (0.746) with a neural
 network, ahead of Logistic Regression (0.717). Nugraha et al. (2026) used the public UCI Student
 Performance data (649 students) for pass/fail and found Random Forest at 0.926 against 0.917 for a
-decision tree and 0.892 for Logistic Regression, a difference with the decision tree that was not
+decision tree and 0.892 for Logistic Regression; the difference from the decision tree was not
 statistically significant. Sombat et al. (2024) used a Random Forest on 1,336 students in four
-majors and reported F1 scores between 84 and 88. These studies use other students, other inputs and
-other targets than ours, so they support the choice of method; they do not say how accurate
+majors and reported F1 scores between 84% and 88%. These studies use other students, other inputs
+and other targets than ours, so they support the choice of method; they do not say how accurate
 AralAlert is.
 
 ## Try the model
@@ -288,10 +329,9 @@ Change any of the eight values with a flag (`--attendance_rate`, `--study_hours_
 
 ## How we work
 
-- `main` always works and is what Render deploys. Changes come in through pull requests only.
-- Branches: `feat/<name>` or `fix/<name>`. Commits: `feat: …`, `fix: …`, `test: …`, `chore: …`.
-- Every pull request needs a green CI run and a review from the other member before merging.
+- `main` is what Render deploys, so it has to keep working.
 - Run `npm run lint`, `npm run format` and `npm test` before you push.
+- GitHub Actions runs the secret scan, lint, format check and all tests on every push.
 
 ## Deployment
 
@@ -299,6 +339,10 @@ Change any of the eight values with a flag (`--attendance_rate`, `--study_hours_
 In Render, create the service from the Blueprint and enter `DATABASE_URL` and
 `ADMIN_INITIAL_PASSWORD` in the dashboard. `SESSION_SECRET` is generated by Render. Every deploy
 runs `npm run db:migrate` during the build, so the tables are always up to date.
+
+The deploy does not add accounts or a model. Once, from your own computer, set `DATABASE_URL` in
+`.env` to the Neon database and run `npm run seed`. That creates the demo accounts and students and
+makes model v3 the model shown on the Model report. Run it again after training a new model.
 
 After the first deploy, check which visitor address the app sees. Sign in once, then run
 `SELECT ip_address FROM audit_logs ORDER BY id DESC LIMIT 3;` in the Neon SQL editor. It should be
@@ -310,11 +354,17 @@ written by the visitor.
 ## Limits we know about
 
 - The model was trained on 2,000 computer-generated records. Its scores show how well it learned
-  those records, not how well it predicts real CTU students. The model report page says so too.
+  those records, not how well it predicts real CTU students.
+- It was made for CC 316. Results for other subjects are untested.
 - The reasons shown for a student are differences from a typical Good student, not causes.
 - Suggested actions are fixed rules written by us, not something the AI learned.
-- Importing is all or nothing, one section per file, up to 500 rows and 1 MB.
-- The student account only has a placeholder page. Admins manage accounts but do not import records.
+- Importing is all or nothing, one class in one subject per file, up to 500 rows and 1 MB.
+- The list of subjects is in the code (`src/ml/subject.js`); there is no page to add one.
+- A new follow-up note is visible to the student unless the adviser unticks **Student can see this
+  note**.
+- There is no "forgot password" email. An admin resets passwords.
+- Deleting an adviser removes their sections and the students in them. A student an earlier import
+  had already taken off a class is not removed.
 - Student names in the demo are pseudonyms. Before any real records are used, they need the
   adviser's written permission and a stronger demo password; real files belong in `private-data/`.
 
