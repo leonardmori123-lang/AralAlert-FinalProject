@@ -1,8 +1,9 @@
 # AralAlert
 
-An early-warning web system for college advisers. It reads a class record and estimates each
-student's end-of-term risk on the 1.00–5.00 grading scale, so the adviser can talk to them while
-there is still time. The AI is a Random Forest model that we train ourselves and that runs inside
+An early-warning web system for a CTU faculty adviser, whose job is to monitor how students are
+doing, spot those at risk of failing and coordinate help for them. It reads a class record and
+estimates each student's end-of-term risk on the 1.00–5.00 grading scale, so the adviser can talk to
+them while there is still time. The AI is a Random Forest model that we train ourselves and that runs inside
 our own Node.js server: no external AI API and no chatbot.
 
 It is built for one subject, **CC 316 Applications Development and Emerging Technologies**. It is a
@@ -14,9 +15,14 @@ AI).
 
 - **Running system:** <https://aralalert.onrender.com> (a free server, so the first visit can take
   about a minute to wake up)
+- **All documentation in one file:**
+  [docs/AralAlert_Documentation.pdf](docs/AralAlert_Documentation.pdf)
 - **User guide with screenshots:** [docs/user-guide.md](docs/user-guide.md)
+- **How the dataset works:** [docs/dataset.md](docs/dataset.md)
+- **The algorithm and our research basis:**
+  [docs/algorithm-and-research.md](docs/algorithm-and-research.md)
 - **Demo script and likely questions:** [docs/demo-script.md](docs/demo-script.md)
-- **Related research:**
+- **Related research review:**
   [docs/AralAlert_Related_Research_Review_corrected.pdf](docs/AralAlert_Related_Research_Review_corrected.pdf)
 
 ## What it does
@@ -67,7 +73,7 @@ Nothing needs to be installed. All students in the demo files are made up.
 
 ## Setup requirements
 
-**Software:** Node.js 22.22 or newer (24 LTS is what CI uses), npm, Git, and a PostgreSQL database
+**Software:** Node.js 22.22 or newer, below 25 (24 LTS is what CI uses), npm, Git, and a PostgreSQL database
 (Neon online, or PostgreSQL 16 on your own computer). To show the app online from a laptop you also
 need [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
 No GPU, no Python and no AI service account.
@@ -98,9 +104,9 @@ The Cloudflare tunnel only makes an outgoing connection, so no router or firewal
 ```bash
 git clone https://github.com/leonardmori123-lang/AralAlert-FinalProject.git
 cd AralAlert-FinalProject
-npm install
+npm ci                  # installs the exact versions in package-lock.json
 cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
-# edit .env: DATABASE_URL, SESSION_SECRET, ADMIN_INITIAL_PASSWORD (keep NODE_ENV=development)
+# edit .env: DATABASE_URL, SESSION_SECRET, ADMIN_INITIAL_PASSWORD, DEMO_PASSWORD (keep NODE_ENV=development)
 npm run db:migrate      # creates the tables (safe to run again)
 npm run seed            # admin, demo accounts, 80 made-up CC 316 students, model v3 (safe to run again)
 npm run dev             # http://localhost:3000
@@ -112,7 +118,8 @@ password straight away. Sign in as `adviser@aralalert.test` to use the main feat
 ### Demo accounts
 
 `npm run seed` also makes these accounts, so every role can be tried. Their password is
-`DEMO_PASSWORD` from `.env`, or `AralAlert-Demo-2026` if you leave it out. The students are made
+`DEMO_PASSWORD` from `.env` (the example file holds a placeholder, so put your own there). If the
+line is left out, `scripts/seed.js` uses a default meant only for your own computer. The students are made
 up; no real grades are used. Use `npm run seed -- --no-demo` to skip them, and deactivate them
 under Admin > Users when the demo is over.
 
@@ -148,22 +155,22 @@ At-Risk) and the share of trees voting for each level. The trained model is the 
 `models/model-v3.json`, which the server loads at startup. A Decision Tree and a Logistic
 Regression, also written by us, are what it is compared with.
 
-**Runtime libraries** (`dependencies` in `package.json`):
+**Runtime libraries** (`dependencies` in `package.json`; versions from `package-lock.json`):
 
-| Library            | Used for                                                            |
-| ------------------ | ------------------------------------------------------------------- |
-| Express 5          | Web server and the JSON API                                         |
-| express-session    | Sign-in sessions                                                    |
-| connect-pg-simple  | Stores sessions in PostgreSQL so a restart does not sign people out |
-| bcryptjs           | Hashing passwords (cost 12)                                         |
-| helmet             | Security headers, including a Content Security Policy               |
-| express-rate-limit | Slows down repeated failed sign-ins                                 |
-| zod                | Checking every request body                                         |
-| csv-parse          | Reading the adviser's CSV file                                      |
-| pg                 | PostgreSQL driver (we write the SQL ourselves)                      |
+| Library            | Version | Licence      | Used for                                                            |
+| ------------------ | ------- | ------------ | ------------------------------------------------------------------- |
+| express            | 5.3.0   | MIT          | Web server and the JSON API                                         |
+| express-session    | 1.19.0  | MIT          | Sign-in sessions                                                    |
+| connect-pg-simple  | 10.0.0  | MIT          | Stores sessions in PostgreSQL so a restart does not sign people out |
+| bcryptjs           | 3.0.3   | BSD-3-Clause | Hashing passwords (cost 12)                                         |
+| helmet             | 9.0.0   | MIT          | Security headers, including a Content Security Policy               |
+| express-rate-limit | 8.7.6   | MIT          | Slows down repeated failed sign-ins                                 |
+| zod                | 4.6.7   | MIT          | Checking every request body                                         |
+| csv-parse          | 7.0.3   | MIT          | Reading the adviser's CSV file                                      |
+| pg                 | 8.23.1  | MIT          | PostgreSQL driver (we write the SQL ourselves)                      |
 
-**Development tools:** Vitest with V8 coverage and Supertest (tests), ESLint, Stylelint and
-html-validate (lint), Prettier (formatting).
+**Development tools:** Vitest 5.1.2 with V8 coverage and Supertest 7.3.2 (tests), ESLint 10.16.0,
+Stylelint 18.2.0 and html-validate 11.28.0 (lint), Prettier 3.10.2 (formatting).
 
 **Front end:** plain HTML, CSS and browser JavaScript modules. No framework and no build step. The
 font is Atkinson Hyperlegible Next (SIL Open Font License, `public/fonts/OFL.txt`).
@@ -209,6 +216,7 @@ service.
 | `npm test`                    | Runs the unit and integration tests with coverage                                 |
 | `npm run lint`                | Runs ESLint, Stylelint and html-validate                                          |
 | `npm run format`              | Formats the code with Prettier (CI fails if a file isn't formatted)               |
+| `npm run format:check`        | Only checks the formatting, which is what CI runs                                 |
 | `npm run generate-data`       | Makes `data/synthetic-cc316-v2.csv` (2,000 made-up CC 316 students)               |
 | `npm run generate-past-class` | Makes `demo/past-class-backtest.csv`, 120 made-up past students with final grades |
 | `npm run train`               | Trains model v3, prints the report, saves `models/model-v3.json`                  |
@@ -248,12 +256,9 @@ Everything in `src/ml/` is our own code:
 
 ### Data
 
-The 2,000 training records are computer-generated for CC 316. `npm run generate-data` gives each
-made-up student a final percentage, splits it into four grading parts (quizzes 30%, recitation 20%,
-projects 10%, term exam 40%) and derives the eight inputs from them. The risk level comes from the
-percentage-to-grade table, not from a formula over the inputs. The grading system is a **sample**
-we made up, modeled on lecture-subject grading. It is not CTU's official grading rules. The mix of
-grades (Excellent 10%, Good 35%, Average 40%, At-Risk 15%) is our assumption.
+The model learned from **2,000 computer-generated CC 316 students**, graded with a **sample** grading
+system that we made up. It is not CTU's official grading rules. How a made-up student is built, the
+numbers, and what the data cannot prove are in [docs/dataset.md](docs/dataset.md).
 
 ### Training and results
 
@@ -295,22 +300,10 @@ at the top of `scripts/validate-uci.js`.
 
 ### Why a Random Forest
 
-- The inputs are a mix of percentages, grades and ratings, and trees handle them without trouble.
-- One decision tree follows its training data too closely. A forest averages many trees, each
-  trained on a different sample, which steadies the answer.
-- The share of trees voting for each level shows how sure the model is.
-- We checked it against a Decision Tree and Logistic Regression on the same test set instead of
-  assuming it is better.
-
-Published studies point the same way, with limits. Yağcı (2022) compared six algorithms on 1,854
-university students and found Random Forest tied for the best accuracy (0.746) with a neural
-network, ahead of Logistic Regression (0.717). Nugraha et al. (2026) used the public UCI Student
-Performance data (649 students) for pass/fail and found Random Forest at 0.926 against 0.917 for a
-decision tree and 0.892 for Logistic Regression; the difference from the decision tree was not
-statistically significant. Sombat et al. (2024) used a Random Forest on 1,336 students in four
-majors and reported F1 scores between 84% and 88%. These studies use other students, other inputs
-and other targets than ours, so they support the choice of method; they do not say how accurate
-AralAlert is.
+Trees handle our mix of percentages, grades and ratings, many trees voting are steadier than one, and
+the forest scored highest in our own comparison. The reasons, how the algorithm works and the
+published studies behind the choice are in
+[docs/algorithm-and-research.md](docs/algorithm-and-research.md).
 
 ## Try the model
 

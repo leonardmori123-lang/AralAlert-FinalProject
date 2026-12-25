@@ -12,6 +12,11 @@ apart and suggests what the adviser can do next.
 of **CC 316 Applications Development and Emerging Technologies**, so a result is not a prediction
 about a real student and it is never a grade. All names and records in this guide are made up.
 
+Advisers and admins also see a short **Prototype** line under the top bar as a reminder of this.
+
+How the training data is made is in [dataset.md](dataset.md), and how the algorithm works is in
+[algorithm-and-research.md](algorithm-and-research.md).
+
 ## Contents
 
 1. [Sign in](#1-sign-in)
@@ -59,6 +64,8 @@ An adviser only sees their own sections and students.
 5. **Class records (CSV file)**: choose the file.
 6. Press **Import and score**.
 
+![The import form, filled in](screenshots/16-import-form.png)
+
 **Download the CSV template** (top right) gives you a file with the right columns and three made-up
 example rows (`SAMPLE-0001` to `SAMPLE-0003`). Replace those rows with your class.
 
@@ -101,6 +108,10 @@ AralAlert asks before it changes who is in a class:
   scores, notes and login are not deleted.
 - **Students who are in another of your sections** are moved only after you confirm.
 
+![The question asked before students are removed from a class](screenshots/17-import-confirm-removal.png)
+
+Press **Cancel** if the list of numbers looks wrong. Nothing is changed.
+
 A student number that is already saved under a different name is refused, so one mistyped number
 cannot mix two students together. Check the number and the spelling in your file.
 
@@ -116,7 +127,9 @@ At-Risk, then Average, Good and Excellent. The counts at the top say how many ar
 - **↑ Improved** and **↓ Worse** appear when the level changed since the previous upload.
 - **Borderline** means the two most likely levels are close, so read the result with care.
 - **Download CSV** saves the list you are looking at (subject and section) as a spreadsheet.
-  **Print** prints it.
+  **Print** prints it, with the subject, section and date at the top.
+
+![The worklist as it prints](screenshots/21-worklist-print.png)
 
 For PC 315, PC 316 and PC 318, a note says the model was made for CC 316 and was not tested for that
 subject.
@@ -149,7 +162,11 @@ note waits, and they see it once the admin creates their account.
 scores next to a simple baseline, the comparison of three algorithms, the confusion matrix and which
 inputs matter most. It also lists what we do **not** claim.
 
-![Model report](screenshots/06-model-report.png)
+![Model report: the prototype warning and the training data](screenshots/22-model-report-top.png)
+
+![Model report: the scores, the three algorithms and the confusion matrix](screenshots/23-model-report-scores.png)
+
+The [full page](screenshots/06-model-report.png) is also saved as one picture.
 
 **Back-test** (advisers and admins) answers "how would the model have done on a past class?" Upload
 a CSV with the eight inputs and each student's `final_grade`, then press **Run the back-test**. Leave
@@ -179,6 +196,10 @@ The admin's **Dashboard** shows totals only. No student is named on it.
 delete them.
 
 ![Users page](screenshots/09-admin-users.png)
+
+- **Edit** changes the name, email, role or student number.
+- **Deactivate** stops the person from signing in and keeps all the data. **Reactivate** undoes it.
+- **Reset password** gives a new temporary password. Copy it then; it is shown once.
 
 ### Creating a student account
 
@@ -220,6 +241,8 @@ only stops the person from signing in.
   those students' scores and notes are deleted. Such an adviser cannot be changed to another role.
 - You cannot delete your own account or the last active admin.
 
+![The second confirmation for an adviser with class records](screenshots/20-admin-delete-adviser.png)
+
 A student whom an earlier import had already taken off a class is not deleted with the adviser.
 
 ## 7. Student
@@ -237,6 +260,11 @@ date.
 
 You never see other students.
 
+If your adviser's newest list no longer has you, **My status** says that you are not in a class right
+now. If that is a mistake, ask your adviser.
+
+![My status for a student who is not in a class](screenshots/18-student-not-in-class.png)
+
 ## 8. On a phone
 
 Every page works on a phone. The worklist becomes a list of cards and the student page stacks in one
@@ -245,6 +273,7 @@ column.
 <p>
   <img src="screenshots/07-worklist-phone.png" alt="Worklist on a phone" width="260">
   <img src="screenshots/08-student-phone.png" alt="Student page on a phone" width="260">
+  <img src="screenshots/19-student-status-phone.png" alt="My status on a phone" width="260">
 </p>
 
 ## 9. If something goes wrong
@@ -255,6 +284,7 @@ column.
 | "Too many failed attempts. Wait a minute, then try again." | Wait a minute and sign in again.                                         |
 | "The page is out of date. Reload it and try again."        | Reload the page. Make sure the address starts with `https://`.           |
 | Signed out suddenly                                        | You were idle for 30 minutes. Sign in again.                             |
+| "You are not in a class right now."                        | A student sees this when the newest class list does not have them.       |
 | "Some rows have problems. Nothing was saved."              | Fix the lines in the table and upload the file again.                    |
 | "Some letters in this file could not be read, such as ñ."  | In Excel, save the file as **CSV UTF-8** and upload it again.            |
 | "is already saved under a different name"                  | Check that student's number and the spelling of the name in your file.   |

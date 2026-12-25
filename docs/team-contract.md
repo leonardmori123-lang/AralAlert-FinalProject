@@ -10,7 +10,7 @@ is wired once, so putting the parts together is just copying files.
 | Shared file                       | What it already does                                                                           |
 | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `src/routes/pages.js`             | Page routes: `/adviser/dashboard`, `/adviser/import`, `/adviser/students/:id`, `/model-report` |
-| `public/js/layout.js`             | Menus: adviser = Dashboard, Import, Model report. Admin = Dashboard, Users, Model report       |
+| `public/js/layout.js`             | Menus for adviser, admin and student                                                           |
 | `src/routes/api/adviser/index.js` | Mounts the adviser routers behind the adviser login and role check                             |
 | `src/routes/api/index.js`         | Mounts `/api/adviser/*` and `/api/model/*` (adviser and admin)                                 |
 | `src/app.js`                      | Passes `pool`, `users`, `audit`, `models` to the routers as `deps`                             |
